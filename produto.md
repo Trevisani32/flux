@@ -772,7 +772,7 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 | 06a | Dashboard e relatórios: página Relatórios, gráficos sem biblioteca e próximas faturas no Início | Concluída |
 | 06b | Exportação dos dados (LGPD): JSON completo e CSV dos lançamentos, com a senha | Concluída |
 | 07a | Recorrências: cadastro, previstos, confirmar, "Já lancei", pular, os previstos em Lançamentos e o card "A confirmar" | Concluída |
-| 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Implementada, aguardando publicação |
+| 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Concluída |
 | 07c | Ligação das recorrências na importação | — |
 | 07d | Orçamento | — |
 | 08 | Deploy, demo pública e README completo | — |
