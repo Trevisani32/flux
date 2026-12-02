@@ -323,6 +323,47 @@ describe('Importacao', () => {
     fixture.detectChanges();
     expect(elemento.querySelector('.importacao__titulo-pronto')?.textContent).toBe('2 lançamentos importados em Banco Horizonte');
     expect(elemento.querySelector('.importacao__texto-pronto')?.textContent).toBe('1 já tinha sido importado.');
+    expect(elemento.querySelector('.importacao__previstos')).toBeNull();
+  });
+
+  it('o resultado diz os previstos confirmados pela importação e a ligação perdida (Fatia 07c)', async () => {
+    const { fixture, componente, elemento } = criar('1');
+    componente.escolherArquivo(lista(new File(['OFXHEADER:100'], 'extrato.ofx')));
+    httpTesting.expectOne('/api/importacoes/previa').flush(previa);
+    fixture.detectChanges();
+
+    botao(elemento, 'Importar 2 lançamentos').click();
+    const pedido = httpTesting.expectOne({ method: 'POST', url: '/api/importacoes' });
+    expect(JSON.parse(await ((pedido.request.body as FormData).get('pedido') as Blob).text())).toEqual({
+      contaId: 1,
+      hash: 'abc',
+      linhas: [{ linha: 2, categoriaId: null, descricao: null }, { linha: 1, categoriaId: null, descricao: null }],
+    });
+    pedido.flush({
+      importacaoId: 13,
+      contaId: 1,
+      contaNome: 'Banco Horizonte',
+      importadas: 2,
+      desmarcadas: 0,
+      jaImportadas: 0,
+      deFora: 0,
+      entraramPorOutra: 0,
+      saldoDeHoje: 5941.1,
+      mesDaUltimaLinha: '2026-11',
+      previstosConfirmados: [{ recorrenciaId: 1, periodo: '2026-11-01', descricao: 'Internet Fictícia', data: '2026-11-26' }],
+      ligacoesPerdidas: 1,
+    } as Resultado);
+    httpTesting.expectOne({ method: 'GET', url: '/api/importacoes' }).flush(historico);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.importacao__previstos')?.textContent?.trim().replace(/\s+/g, ' '))
+      .toBe('1 previsto confirmado pela importação: Internet Fictícia (26/11).');
+    expect(elemento.querySelector('.importacao__previstos b')?.textContent).toBe('1 previsto confirmado pela importação:');
+    expect(elemento.querySelector('.importacao__nota-dos-previstos')?.textContent)
+      .toBe('Desfazer a importação devolve o previsto.');
+    expect(Array.from(elemento.querySelectorAll('.importacao__texto-pronto')).map((item) => item.textContent?.trim()))
+      .toEqual(['1 ligação não foi gravada: o previsto mudou depois da revisão.', 'Desfazer a importação devolve o previsto.',
+        'Saldo de hoje de Banco Horizonte: R$\u00a05.941,10']);
   });
 
   it('depois de importar, conta as categorizadas por regras e sugere regras com as escolhas à mão; o erro (e o 422) tem "Tentar de novo", '

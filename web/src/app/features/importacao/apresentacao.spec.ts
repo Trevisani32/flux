@@ -138,6 +138,16 @@ describe('apresentação da importação', () => {
     expect(frasesDoResultado(resultado({ importadas: 1 }), 2).texto).toBe('1 categorizado por regra.');
   });
 
+  it('o resultado diz as ligações que não foram gravadas (Fatia 07c)', () => {
+    expect(frasesDoResultado(resultado({ importadas: 5, ligacoesPerdidas: 1 })).texto)
+      .toBe('1 ligação não foi gravada: o previsto mudou depois da revisão.');
+    expect(frasesDoResultado(resultado({ importadas: 5, ligacoesPerdidas: 4 })).texto)
+      .toBe('4 ligações não foram gravadas: os previstos mudaram depois da revisão.');
+    expect(frasesDoResultado(resultado({ importadas: 5, entraramPorOutra: 1, ligacoesPerdidas: 1 })).texto)
+      .toBe('1 linha já tinha entrado por outra importação e ficou de fora. '
+        + '1 ligação não foi gravada: o previsto mudou depois da revisão.');
+  });
+
   it('a fatura (Fatia 05c): o seletor e a dica da fatura, o arquivo lido, o que cada linha é, a parcela e o pagamento', () => {
     expect(rotuloDaFatura({ mes: '2026-11', fechamento: '2026-11-03', vencimento: '2026-11-10', situacao: 'FECHADA' }, '2026-11-10'))
       .toBe('Novembro de 2026 · fechou 03/11');

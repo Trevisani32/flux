@@ -31,13 +31,20 @@ public record ResultadoResponse(
         String fatura,
         int lancamentos,
         List<Parcelada> parceladas,
-        int corrigidas) {
+        int corrigidas,
+        List<PrevistoConfirmado> previstosConfirmados,
+        int ligacoesPerdidas) {
 
     public ResultadoResponse(Long importacaoId, Long contaId, String contaNome, int importadas, int desmarcadas, int jaImportadas,
                              int deFora, int entraramPorOutra, BigDecimal saldoDeHoje, String mesDaUltimaLinha,
-                             List<LancamentosImportados.ParSugerido> pares) {
+                             List<LancamentosImportados.ParSugerido> pares, List<PrevistoConfirmado> previstosConfirmados,
+                             int ligacoesPerdidas) {
         this(importacaoId, contaId, contaNome, importadas, desmarcadas, jaImportadas, deFora, entraramPorOutra, saldoDeHoje,
-                mesDaUltimaLinha, pares, null, null, null, 0, List.of(), 0);
+                mesDaUltimaLinha, pares, null, null, null, 0, List.of(), 0, previstosConfirmados, ligacoesPerdidas);
+    }
+
+    /** Fatia 07c: uma ocorrência confirmada pela importação, com a descrição da recorrência e a data prevista. */
+    public record PrevistoConfirmado(Long recorrenciaId, java.time.LocalDate periodo, String descricao, java.time.LocalDate data) {
     }
 
     public record Parcelada(String descricao, int parcelaInicial, int parcelas) {

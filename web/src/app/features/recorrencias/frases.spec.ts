@@ -8,6 +8,7 @@ import {
   fraseDaFrequencia,
   fraseDaRecorrencia,
   maisAte,
+  nomeDoPeriodo,
   notaDoAConfirmar,
   notaDoCartao,
   notaDoDiaAjustado,
@@ -103,6 +104,16 @@ describe('frases das recorrências', () => {
     expect(notaDoDiaAjustado('2027-02-28', 30)).toBe('28/02: fevereiro não tem dia 30.');
     expect(notaDoCartao('2026-11-28', '2027-01', '2027-01-05'))
       .toBe('Cada uma vira uma compra à vista. A de 28/11 cai na fatura de janeiro (vence 05/01/2027).');
+  });
+
+  it('o período numa frase (Fatia 07c)', () => {
+    expect([
+      nomeDoPeriodo('MENSAL', '2026-11-01', '2026-11-25'),
+      nomeDoPeriodo('MENSAL', '2025-11-01', '2026-01-10'),
+      nomeDoPeriodo('SEMANAL', '2026-11-23', '2026-11-25'),
+      nomeDoPeriodo('SEMANAL', '2025-12-29', '2026-01-02'),
+      nomeDoPeriodo('ANUAL', '2026-01-01', '2026-11-25'),
+    ]).toEqual(['de novembro', 'de novembro de 2025', 'da semana de 23/11', 'da semana de 29/12/2025', 'de 2026']);
   });
 
   it('os parágrafos', () => {

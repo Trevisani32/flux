@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { CondicaoDaRegra } from '../regras/regras.service';
+import { Frequencia } from '../recorrencias/frases';
 
 export type SituacaoDaLinha = 'NOVA' | 'PROVAVEL' | 'JA_IMPORTADA' | 'ANTES_DO_SALDO_INICIAL' | 'FORA';
 /** Desde a Fatia 05c, na fatura: a data antes da faixa da compra, o pagamento da fatura e as parcelas cobertas. */
@@ -38,6 +39,34 @@ export interface Parecido {
   readonly excluido: boolean;
   readonly criadoEm: string;
   readonly excluidoEm: string | null;
+  /** Fatia 07c (decisão 37): a recorrência da ocorrência confirmada à mão com que a linha se parece. */
+  readonly recorrencia?: RecorrenciaDoParecido | null;
+}
+
+export interface RecorrenciaDoParecido {
+  readonly recorrenciaId: number;
+  readonly descricao: string;
+  readonly frequencia: Frequencia;
+  readonly periodo: string;
+}
+
+export interface ChaveDaOcorrencia {
+  readonly recorrenciaId: number;
+  readonly periodo: string;
+}
+
+export interface CandidataDaLinha extends ChaveDaOcorrencia {
+  readonly data: string;
+  readonly descricao: string;
+  readonly valor: number;
+  readonly valorVaria: boolean;
+  readonly atrasada: boolean;
+  readonly categoriaId: number | null;
+}
+
+export interface PrevistoConfirmado extends ChaveDaOcorrencia {
+  readonly descricao: string;
+  readonly data: string;
 }
 
 /** Uma importação de onde vieram linhas já importadas. */
@@ -88,6 +117,8 @@ export interface LinhaDaPrevia {
    * é o do banco.
    */
   readonly valorNoFlux?: number | null;
+  readonly candidatas?: readonly CandidataDaLinha[];
+  readonly ligacao?: ChaveDaOcorrencia | null;
 }
 
 /**
@@ -134,6 +165,7 @@ export interface Escolha {
   readonly linha: number;
   readonly categoriaId: number | null;
   readonly descricao: string | null;
+  readonly ocorrencia?: ChaveDaOcorrencia | null;
 }
 
 /** Um lado de um par sugerido (Fatia 04c): `valor` com sinal. */
@@ -211,6 +243,8 @@ export interface Resultado {
   readonly parceladas?: readonly Parcelada[];
   /** Fatia 05c ("Corrigir ao importar"): as parcelas já importadas que ficaram com o valor do banco. */
   readonly corrigidas?: number;
+  readonly previstosConfirmados?: readonly PrevistoConfirmado[];
+  readonly ligacoesPerdidas?: number;
 }
 
 /**

@@ -43,6 +43,7 @@ import com.flux.importacao.interno.leitura.LeitorCsv;
 import com.flux.importacao.interno.leitura.LeitorOfx;
 import com.flux.importacao.interno.leitura.TextoDoArquivo;
 import com.flux.lancamentos.LancamentosImportados;
+import com.flux.recorrencias.RecorrenciasNaImportacao;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,13 +70,16 @@ public class ImportacaoService {
     private final RegrasDeCategorizacao regras;
     private final CartoesConsulta cartoes;
     private final ImportacaoDeFatura faturas;
+    private final RecorrenciasNaImportacao recorrencias;
     private final Clock clock;
     /** A chave do HMAC do extrato (decisão 11), derivada do segredo do servidor com um rótulo próprio. */
     private final byte[] chaveDoExtrato;
 
     public ImportacaoService(ImportacaoRepository importacoes, PerfilCsvRepository perfis, LancamentosImportados importados,
                              ContasConsulta contas, MovimentoDasContas movimento, RegrasDeCategorizacao regras, Clock clock,
-                             CartoesConsulta cartoes, ImportacaoDeFatura faturas, @Value("${app.jwt.segredo}") String segredo) {
+                             CartoesConsulta cartoes, ImportacaoDeFatura faturas, RecorrenciasNaImportacao recorrencias,
+                             @Value("${app.jwt.segredo}") String segredo) {
+        this.recorrencias = recorrencias;
         this.importacoes = importacoes;
         this.perfis = perfis;
         this.importados = importados;
@@ -96,10 +100,15 @@ public class ImportacaoService {
         String hash = Chaves.sha256(bytes);
         List<Classificada> classificadas = classificar(usuarioId, conta, extrato);
         Map<Integer, RegrasDeCategorizacao.Sugestao> sugestoes = sugestoes(usuarioId, conta, classificadas);
+        Map<Integer, RecorrenciasNaImportacao.Candidatas> ligacoes = recorrencias.candidatas(usuarioId, conta.id(), null,
+                classificadas.stream().filter(Classificada::importavel).map(classificada -> new RecorrenciasNaImportacao.Movimento(
+                        classificada.linha().numero(), classificada.linha().data(), classificada.linha().valor(), classificada.marcada()))
+                        .toList()).stream().collect(Collectors.toMap(RecorrenciasNaImportacao.Candidatas::linha, Function.identity()));
         List<PreviaResponse.Linha> linhas = classificadas.stream()
                 .sorted(Comparator.comparing((Classificada c) -> c.linha().data(), Comparator.nullsFirst(Comparator.naturalOrder()))
                         .thenComparingInt(c -> c.linha().numero()).reversed())
-                .map(classificada -> linhaDaPrevia(classificada, sugestoes.get(classificada.linha().numero())))
+                .map(classificada -> linhaDaPrevia(classificada, sugestoes.get(classificada.linha().numero()),
+                        ligacoes.get(classificada.linha().numero())))
                 .toList();
         List<LocalDate> datas = extrato.linhas().stream().filter(ExtratoLido.Linha::legivel).map(ExtratoLido.Linha::data).toList();
         return new PreviaResponse(hash, extrato.formato().name(), nomeDoArquivo(arquivo), conta.id(), conta.nome(),
@@ -141,6 +150,7 @@ public class ImportacaoService {
                 .collect(Collectors.toMap(c -> c.linha().numero(), Function.identity()));
         Set<Integer> vistas = new HashSet<>();
         List<LancamentosImportados.Novo> novos = new ArrayList<>();
+        List<ConfirmarRequest.Escolha> comOcorrencia = new ArrayList<>();
         int entraramPorOutra = 0;
         for (ConfirmarRequest.Escolha escolha : pedido.linhas()) {
             Classificada classificada = porLinha.get(escolha.linha());
@@ -155,6 +165,9 @@ public class ImportacaoService {
                         : TextoComparavel.limparEspacos(escolha.descricao());
                 novos.add(new LancamentosImportados.Novo(linha.numero(), linha.data(), linha.valor(), descricao, linha.descricao(),
                         classificada.chave(), escolha.categoriaId()));
+                if (escolha.ocorrencia() != null) {
+                    comOcorrencia.add(escolha);
+                }
             }
         }
         Map<Situacao, Long> porSituacao = porLinha.values().stream()
@@ -164,20 +177,40 @@ public class ImportacaoService {
                 (int) contar(porSituacao, Situacao.JA_IMPORTADA), (int) contar(porSituacao, Situacao.ANTES_DO_SALDO_INICIAL),
                 (int) contar(porSituacao, Situacao.FORA), importaveis - novos.size());
         Long importacaoId = null;
+        Map<Integer, Long> gravados = Map.of();
         if (!novos.isEmpty()) {
             List<LocalDate> datas = extrato.linhas().stream().filter(ExtratoLido.Linha::legivel).map(ExtratoLido.Linha::data).toList();
             Importacao importacao = importacoes.save(new Importacao(usuarioId, conta.id(), extrato.formato(), nomeDoArquivo(arquivo),
-                    hash, extratoHash(usuarioId, extrato), finalDaConta(extrato), datas.stream().min(Comparator.naturalOrder()).orElseThrow(),
+                    hash, extratoHash(usuarioId, extrato), finalDaConta(extrato),
+                    datas.stream().min(Comparator.naturalOrder()).orElseThrow(),
                     datas.stream().max(Comparator.naturalOrder()).orElseThrow(), quantidades, agora()));
-            importados.gravar(usuarioId, conta.id(), importacao.getId(), novos);
+            gravados = importados.gravar(usuarioId, conta.id(), importacao.getId(), novos);
             importacaoId = importacao.getId();
         }
+        Map<Integer, Long> lancamentoDaLinha = gravados;
+        List<RecorrenciasNaImportacao.Ligacao> pedidas = comOcorrencia.stream().map(escolha -> {
+            ExtratoLido.Linha linha = porLinha.get(escolha.linha()).linha();
+            return new RecorrenciasNaImportacao.Ligacao(linha.numero(), linha.data(), linha.valor(), escolha.ocorrencia().recorrenciaId(),
+                    escolha.ocorrencia().periodo(), lancamentoDaLinha.get(linha.numero()), null);
+        }).toList();
+        List<RecorrenciasNaImportacao.Confirmada> confirmadas = recorrencias.confirmar(usuarioId, conta.id(), null, pedidas);
         String mes = novos.stream().map(LancamentosImportados.Novo::data).max(Comparator.naturalOrder())
                 .map(data -> YearMonth.from(data).toString()).orElse(null);
-        List<LancamentosImportados.ParSugerido> pares = importacaoId == null ? List.of() : importados.paresSugeridos(usuarioId, importacaoId);
+        List<LancamentosImportados.ParSugerido> pares = importacaoId == null ? List.of()
+                : importados.paresSugeridos(usuarioId, importacaoId);
         return new ResultadoResponse(importacaoId, conta.id(), conta.nome(), novos.size(), quantidades.desmarcadas(),
                 quantidades.duplicadas() - entraramPorOutra, quantidades.anteriores() + quantidades.fora(), entraramPorOutra,
-                saldoDeHoje(usuarioId, conta), mes, pares);
+                saldoDeHoje(usuarioId, conta), mes, pares, previstosConfirmados(confirmadas, porLinha),
+                pedidas.size() - confirmadas.size());
+    }
+
+    /** Fatia 07c: as confirmadas na ordem da revisão (a linha mais recente primeiro; no mesmo dia, a de baixo do arquivo). */
+    private static List<ResultadoResponse.PrevistoConfirmado> previstosConfirmados(List<RecorrenciasNaImportacao.Confirmada> confirmadas,
+                                                                                Map<Integer, Classificada> porLinha) {
+        return confirmadas.stream()
+                .sorted(Comparator.comparing((RecorrenciasNaImportacao.Confirmada c) -> porLinha.get(c.linha()).linha().data())
+                        .thenComparingInt(RecorrenciasNaImportacao.Confirmada::linha).reversed())
+                .map(c -> new ResultadoResponse.PrevistoConfirmado(c.recorrenciaId(), c.periodo(), c.descricao(), c.data())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -316,9 +349,15 @@ public class ImportacaoService {
         Map<Integer, Chaves.DaLinha> chaves = Chaves.doArquivo(conta.id(), extrato.linhas());
         List<LocalDate> datas = extrato.linhas().stream().filter(ExtratoLido.Linha::legivel).map(ExtratoLido.Linha::data).toList();
         List<LancamentosImportados.Existente> existentes = datas.isEmpty() ? List.of()
-                : importados.existentes(usuarioId, conta.id(), datas.stream().min(Comparator.naturalOrder()).orElseThrow(),
-                        datas.stream().max(Comparator.naturalOrder()).orElseThrow(), Chaves.todas(chaves));
-        return Classificador.classificar(conta.id(), extrato.linhas(), existentes, conta.dataSaldoInicial(), LocalDate.now(clock));
+                : importados.existentes(usuarioId, conta.id(),
+                        datas.stream().min(Comparator.naturalOrder()).orElseThrow().minusDays(RecorrenciasNaImportacao.DIAS),
+                        datas.stream().max(Comparator.naturalOrder()).orElseThrow().plusDays(RecorrenciasNaImportacao.DIAS),
+                        Chaves.todas(chaves));
+        Map<Long, RecorrenciasNaImportacao.ConfirmadaAMao> confirmadas = recorrencias.confirmadasAMao(usuarioId, existentes.stream()
+                        .filter(LancamentosImportados.Existente::manual).map(LancamentosImportados.Existente::id).toList()).stream()
+                .collect(Collectors.toMap(RecorrenciasNaImportacao.ConfirmadaAMao::alvoId, Function.identity()));
+        return Classificador.classificar(conta.id(), extrato.linhas(), existentes, confirmadas, conta.dataSaldoInicial(),
+                LocalDate.now(clock));
     }
 
     /**
@@ -341,16 +380,22 @@ public class ImportacaoService {
         return porLinha;
     }
 
-    private static PreviaResponse.Linha linhaDaPrevia(Classificada classificada, RegrasDeCategorizacao.Sugestao sugestao) {
+    private static PreviaResponse.Linha linhaDaPrevia(Classificada classificada, RegrasDeCategorizacao.Sugestao sugestao,
+                                                      RecorrenciasNaImportacao.Candidatas ligacao) {
         ExtratoLido.Linha linha = classificada.linha();
         LancamentosImportados.Existente parecido = classificada.parecido();
+        RecorrenciasNaImportacao.ConfirmadaAMao confirmada = classificada.confirmada();
         return new PreviaResponse.Linha(linha.numero(), linha.data(), linha.descricao(), linha.valor(),
                 classificada.situacao().name(), classificada.motivo() == null ? null : classificada.motivo().name(),
                 classificada.marcada(), classificada.futuro(), linha.erro(),
                 parecido == null ? null : new PreviaResponse.Parecido(parecido.descricao(), parecido.data(), parecido.manual(),
-                        parecido.ignorado(), parecido.criadoEm(), parecido.ignoradoEm()),
+                        parecido.ignorado(), parecido.criadoEm(), parecido.ignoradoEm(), confirmada == null ? null
+                        : new PreviaResponse.Recorrencia(confirmada.recorrenciaId(), confirmada.descricao(), confirmada.frequencia(),
+                        confirmada.periodo())),
                 sugestao == null ? null : new PreviaResponse.Sugestao(sugestao.regraId(), sugestao.posicao(), sugestao.condicao(),
-                        sugestao.texto(), sugestao.categoriaId(), sugestao.descricao()));
+                        sugestao.texto(), sugestao.categoriaId(), sugestao.descricao()), null, null, null, null, null,
+                ligacao == null ? List.of() : ligacao.candidatas(), ligacao == null || ligacao.sugerida() == null ? null
+                        : new PreviaResponse.Ocorrencia(ligacao.sugerida().recorrenciaId(), ligacao.sugerida().periodo()));
     }
 
     /** O perfil de CSV que leu o arquivo (decisão 12: a tela mostra o resumo); nulo no OFX. */

@@ -577,9 +577,14 @@ public class RecorrenciaService {
 
     private void gravarEfetivada(Long usuarioId, Recorrencia recorrencia, CalendarioDaRecorrencia.Ocorrencia ocorrencia,
                                  Long lancamentoId, Long compraId) {
-        OcorrenciaTratada tratada = tratadas.findByUsuarioIdAndRecorrenciaIdAndPeriodo(usuarioId, recorrencia.getId(),
-                ocorrencia.periodo()).orElse(new OcorrenciaTratada(usuarioId, recorrencia.getId(), ocorrencia.periodo()));
-        tratada.efetivar(ocorrencia.data(), lancamentoId, compraId, agora());
+        efetivar(usuarioId, recorrencia.getId(), ocorrencia.periodo(), ocorrencia.data(), lancamentoId, compraId);
+    }
+
+    /** A efetivada da ocorrência; a tratada que já existe (a efetivada de um importado ignorado) é atualizada, nunca regravada. */
+    void efetivar(Long usuarioId, Long recorrenciaId, LocalDate periodo, LocalDate dataPrevista, Long lancamentoId, Long compraId) {
+        OcorrenciaTratada tratada = tratadas.findByUsuarioIdAndRecorrenciaIdAndPeriodo(usuarioId, recorrenciaId, periodo)
+                .orElse(new OcorrenciaTratada(usuarioId, recorrenciaId, periodo));
+        tratada.efetivar(dataPrevista, lancamentoId, compraId, agora());
         tratadas.save(tratada);
     }
 

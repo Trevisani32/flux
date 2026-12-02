@@ -13,6 +13,9 @@ import { rotuloDoDia } from '../../lancamentos/apresentacao';
 import { fraseDaCondicao } from '../../regras/apresentacao';
 import { EscolhaAMao } from '../../regras/regras.service';
 import {
+  fraseDaConfirmacaoAMao, chaveDaOcorrencia, ligacoesAoMarcar, ligacoesSugeridas, textoDaCandidata, textoDasLigadas,
+} from '../ligacoes';
+import {
   chaveDaDescricao, contagens, fraseDaCorrecao, fraseDaJaImportadaNaFatura, fraseDasOrigens, fraseDoParecido, fraseDoParecidoNaFatura,
   parcelasParaCorrigir, rotuloDaSituacao, textoDaLinhaDaFatura, textoDasParcelas, textoDoBotaoImportar, tituloDasCorrecoes,
 } from '../apresentacao';
@@ -80,6 +83,9 @@ export class Revisao {
   readonly dataHoraCurta = dataHoraCurta;
   readonly fraseDoParecido = fraseDoParecido;
   readonly fraseDoParecidoNaFatura = fraseDoParecidoNaFatura;
+  readonly fraseDaConfirmacaoAMao = fraseDaConfirmacaoAMao;
+  readonly chaveDaOcorrencia = chaveDaOcorrencia;
+  readonly textoDaCandidata = textoDaCandidata;
   readonly fraseDaJaImportadaNaFatura = fraseDaJaImportadaNaFatura;
   readonly fraseDasOrigens = fraseDasOrigens;
   readonly fraseDaCorrecao = fraseDaCorrecao;
@@ -116,6 +122,11 @@ export class Revisao {
   /** As linhas marcadas, a começar pelo que a API sugeriu (nova sim; provável e futura não). */
   readonly marcadas = linkedSignal<ReadonlySet<number>>(() =>
     new Set(this.previa().linhas.filter((linha) => linha.marcada).map((linha) => linha.linha)));
+  /** Decisão 34: a sugerida da API, uma chave por linha; a desmarcada guarda a escolha, mas a solta. */
+  readonly ligacaoDaLinha = linkedSignal<Previa, ReadonlyMap<number, string>>({
+    source: this.previa,
+    computation: (previa) => ligacoesSugeridas(previa.linhas),
+  });
   /**
    * A categoria de cada linha; sem entrada, "Sem categoria". Outra revisão começa da sugestão das
    * regras (Fatia 04b); a lista de categorias nova (depois do CATEGORIA_INVALIDA) tira os ids que não
@@ -129,6 +140,11 @@ export class Revisao {
   /** As linhas que ganharam categoria no seletor (decisão 15 da 04b): a escolha do usuário vence a regra. */
   readonly escolhidas = linkedSignal<Previa, ReadonlySet<number>>({ source: this.previa, computation: () => new Set() });
   readonly quantidadeMarcadas = computed(() => this.marcadas().size);
+  /** A ordem que resolve quando uma linha marcada de novo tenta retomar a ocorrência. */
+  readonly ordemDasLigacoes = computed(() => [...this.novas(), ...this.provaveis()].map(({ linha }) => linha.linha));
+  readonly ligadas = computed(() => [...this.novas(), ...this.provaveis()]
+    .filter(({ linha }) => this.ocorrenciaDaLinha(linha) !== null).length);
+  readonly textoDasLigadas = computed(() => textoDasLigadas(this.ligadas()));
   /** Fatia 05c: "a compra em 10x cria 8 parcelas", com as parceladas marcadas. */
   readonly textoDasParcelas = computed(() => textoDasParcelas(this.previa().linhas.filter((linha) => this.marcadas().has(linha.linha))));
   readonly textoDoBotao = computed(() => {
@@ -186,19 +202,45 @@ export class Revisao {
   }
 
   nomeDaCategoria(linha: LinhaDaPrevia): string | null {
-    const id = this.categoriaDaLinha().get(linha.linha);
-    return id === undefined ? null : (this.nomes().get(id) ?? null);
+    const id = this.categoriaAtual(linha);
+    return id === null ? null : (this.nomes().get(id) ?? null);
   }
 
   /** A categoria da linha veio da regra e o usuário não a trocou no seletor (decisões 14 e 15 da 04b). */
   porRegra(linha: LinhaDaPrevia): boolean {
-    return linha.sugestao !== null && !this.escolhidas().has(linha.linha)
+    return !this.porRecorrencia(linha) && linha.sugestao !== null && !this.escolhidas().has(linha.linha)
       && this.categoriaDaLinha().get(linha.linha) === linha.sugestao.categoriaId;
   }
 
-  /** A descrição que a linha vai gravar: a legível da regra ou a do extrato. */
+  /** A descrição que a linha vai gravar: a recorrência, a legível da regra ou a do extrato. */
   descricaoDaLinha(linha: LinhaDaPrevia): string {
-    return linha.sugestao?.descricao ?? linha.descricao ?? '';
+    return this.ocorrenciaDaLinha(linha)?.descricao ?? linha.sugestao?.descricao ?? linha.descricao ?? '';
+  }
+
+  /** A candidata escolhida, só enquanto a linha está marcada; a desmarcada mantém a chave, mas fica solta. */
+  ocorrenciaDaLinha(linha: LinhaDaPrevia) {
+    if (!this.marcada(linha)) {
+      return null;
+    }
+    const chave = this.ligacaoDaLinha().get(linha.linha);
+    return chave === undefined ? null : (linha.candidatas ?? []).find((candidata) => chaveDaOcorrencia(candidata) === chave) ?? null;
+  }
+
+  /** A categoria da recorrência entra entre a escolha à mão e a regra, só quando ainda existe entre as ativas. */
+  porRecorrencia(linha: LinhaDaPrevia): boolean {
+    const ocorrencia = this.ocorrenciaDaLinha(linha);
+    return !this.escolhidas().has(linha.linha) && ocorrencia?.categoriaId != null && this.nomes().has(ocorrencia.categoriaId);
+  }
+
+  private categoriaAtual(linha: LinhaDaPrevia): number | null {
+    if (this.escolhidas().has(linha.linha)) {
+      return this.categoriaDaLinha().get(linha.linha) ?? null;
+    }
+    const ocorrencia = this.ocorrenciaDaLinha(linha);
+    if (ocorrencia?.categoriaId != null && this.nomes().has(ocorrencia.categoriaId)) {
+      return ocorrencia.categoriaId;
+    }
+    return this.categoriaDaLinha().get(linha.linha) ?? null;
   }
 
   /** "Sugerida pela 2ª regra: contém "uber"", para o seletor e para o leitor de tela. */
@@ -212,20 +254,25 @@ export class Revisao {
     return linha.sugestao === null ? '' : fraseDaCondicao(linha.sugestao.condicao, linha.sugestao.texto);
   }
 
+  nomeDaCategoriaDaRegra(linha: LinhaDaPrevia): string | null {
+    return linha.sugestao === null ? null : this.nomes().get(linha.sugestao.categoriaId) ?? null;
+  }
+
   /** O nome acessível do botão da categoria. */
   rotuloDaCategoria(linha: LinhaDaPrevia): string {
     const base = `Categoria de ${this.descricaoDaLinha(linha)}: ${this.nomeDaCategoria(linha) ?? 'Sem categoria'}`;
+    if (this.porRecorrencia(linha)) {
+      return `${base}, pela recorrência`;
+    }
     return this.porRegra(linha) && linha.sugestao !== null ? `${base}, sugerida pela ${linha.sugestao.posicao}ª regra` : base;
   }
 
   alternar(linha: LinhaDaPrevia): void {
-    this.marcadas.update((atuais) => {
-      const novas = new Set(atuais);
-      if (!novas.delete(linha.linha)) {
-        novas.add(linha.linha);
-      }
-      return novas;
-    });
+    const depois = new Set(this.marcadas());
+    if (!depois.delete(linha.linha)) {
+      depois.add(linha.linha);
+    }
+    this.atualizarMarcadas(depois);
   }
 
   /** "Marcar todas" ou "Desmarcar todas" de um grupo. */
@@ -237,17 +284,32 @@ export class Revisao {
   alternarGrupo(grupo: Grupo): void {
     const linhas = (grupo === 'NOVA' ? this.novas() : this.provaveis()).map(({ linha }) => linha.linha);
     const marcar = !this.grupoInteiroMarcado(grupo);
-    this.marcadas.update((atuais) => {
-      const novas = new Set(atuais);
-      linhas.forEach((numero) => (marcar ? novas.add(numero) : novas.delete(numero)));
-      return novas;
-    });
+    const depois = new Set(this.marcadas());
+    linhas.forEach((numero) => (marcar ? depois.add(numero) : depois.delete(numero)));
+    this.atualizarMarcadas(depois);
   }
 
   /** A caixa do cabeçalho: todas as linhas "para importar". */
   alternarTodas(): void {
     const todas = [...this.novas(), ...this.provaveis()].map(({ linha }) => linha.linha);
-    this.marcadas.set(this.todasMarcadas() ? new Set() : new Set(todas));
+    this.atualizarMarcadas(this.todasMarcadas() ? new Set() : new Set(todas));
+  }
+
+  ligar(linha: LinhaDaPrevia, valor: string): void {
+    this.ligacaoDaLinha.update((atuais) => {
+      const novas = new Map(atuais);
+      if (valor === '') {
+        novas.delete(linha.linha);
+      } else {
+        novas.set(linha.linha, valor);
+      }
+      return novas;
+    });
+  }
+
+  candidataTomada(linha: LinhaDaPrevia, chave: string): boolean {
+    return this.previa().linhas.some((outra) => outra.linha !== linha.linha && this.marcada(outra)
+      && this.ligacaoDaLinha().get(outra.linha) === chave);
   }
 
   /** O seletor da decisão 20; "Usar também…" aplica às outras importáveis com a mesma descrição. */
@@ -264,7 +326,7 @@ export class Revisao {
       data: linha.data ?? '',
       receita,
       opcoes: opcoesDoSeletor(receita ? this.categorias().receitas : this.categorias().despesas),
-      atual: this.categoriaDaLinha().get(linha.linha) ?? null,
+      atual: this.categoriaAtual(linha),
       iguais: iguais.length,
       regra: this.porRegra(linha) ? this.fraseDaRegra(linha) : null,
     }).subscribe((escolha) => {
@@ -291,15 +353,20 @@ export class Revisao {
       return;
     }
     const marcadas = this.previa().linhas.filter((linha) => this.marcadas().has(linha.linha));
-    const escolhas: Escolha[] = [...marcadas.map((linha) => ({
-      linha: linha.linha,
-      categoriaId: this.categoriaDaLinha().get(linha.linha) ?? null,
-      descricao: linha.sugestao?.descricao ?? null,
-    })), ...this.correcoes().map((linha) => ({ linha: linha.linha, categoriaId: null, descricao: null }))];
+    const escolhas: Escolha[] = [...marcadas.map((linha) => {
+      const ocorrencia = this.ocorrenciaDaLinha(linha);
+      return {
+        linha: linha.linha,
+        categoriaId: this.categoriaAtual(linha),
+        descricao: ocorrencia?.descricao ?? linha.sugestao?.descricao ?? null,
+        ...(ocorrencia === null ? {} : { ocorrencia: { recorrenciaId: ocorrencia.recorrenciaId, periodo: ocorrencia.periodo } }),
+      };
+    }), ...this.correcoes().map((linha) => ({ linha: linha.linha, categoriaId: null, descricao: null }))];
     const aMao: EscolhaAMao[] = marcadas.flatMap((linha) => {
       const categoriaId = this.categoriaDaLinha().get(linha.linha);
       return this.escolhidas().has(linha.linha) && categoriaId !== undefined && linha.descricao !== null
-        ? [{ ...this.lugarDaEscolha(), descricaoBanco: linha.descricaoDaCompra ?? linha.descricao, descricao: linha.sugestao?.descricao ?? null,
+        ? [{ ...this.lugarDaEscolha(), descricaoBanco: linha.descricaoDaCompra ?? linha.descricao,
+          descricao: this.ocorrenciaDaLinha(linha)?.descricao ?? linha.sugestao?.descricao ?? null,
           categoriaId }]
         : [];
     });
@@ -310,6 +377,12 @@ export class Revisao {
   private lugarDaEscolha(): { readonly contaId: number | null; readonly cartaoId?: number | null } {
     const previa = this.previa();
     return previa.cartaoId != null ? { contaId: null, cartaoId: previa.cartaoId } : { contaId: previa.contaId };
+  }
+
+  private atualizarMarcadas(depois: ReadonlySet<number>): void {
+    const antes = this.marcadas();
+    this.ligacaoDaLinha.update((atuais) => ligacoesAoMarcar(atuais, antes, depois, this.ordemDasLigacoes()));
+    this.marcadas.set(depois);
   }
 
   private doGrupo(situacao: Grupo): LinhaDoGrupo[] {

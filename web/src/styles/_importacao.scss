@@ -625,6 +625,58 @@ app-revisao .revisao__meta {
   line-height: 16px;
 }
 
+app-revisao .revisao__ligacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px 8px;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px dashed rgba(var(--flux-ouro-rgb), 0.55);
+  border-radius: 10px;
+  background: rgba(var(--flux-ouro-rgb), 0.05);
+  color: var(--flux-texto-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+app-revisao .revisao__ligacao app-icone {
+  color: var(--flux-ouro-texto);
+}
+
+app-revisao .revisao__ligacao select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--flux-borda-2);
+  border-radius: 7px;
+  background: var(--flux-card);
+  color: var(--flux-texto);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+app-revisao .revisao__ligacao select:disabled {
+  opacity: 0.55;
+}
+
+app-revisao .revisao__categoria--recorrencia {
+  border-color: rgba(var(--flux-ouro-rgb), 0.5);
+  background: rgba(var(--flux-ouro-rgb), 0.06);
+}
+
+app-revisao .revisao__por-recorrencia,
+app-revisao .revisao__nota--ligadas {
+  color: var(--flux-ouro-texto);
+  font-weight: 700;
+}
+
 app-revisao .revisao__pilula {
   display: inline-flex;
   align-items: center;

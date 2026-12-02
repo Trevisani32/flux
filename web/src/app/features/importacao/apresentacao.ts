@@ -432,7 +432,8 @@ export function linhaDoHistoricoDaFatura(item: Importacao, hoje: string): string
 /**
  * O título e o texto do resultado (decisão 27). `porRegras` (Fatia 04b): quantas linhas a revisão mandou com
  * a categoria da regra; nunca mais que as importadas (uma linha pode ter virado "já importada" no meio). Na fatura (Fatia
- * 05c), o título não diz o lugar: ele está na nota (`notaDoResultadoDaFatura`).
+ * 05c), o título não diz o lugar: ele está na nota (`notaDoResultadoDaFatura`). Desde a Fatia 07c, as ligações que não
+ * serviam mais.
  */
 export function frasesDoResultado(resultado: Resultado, porRegras = 0): { readonly titulo: string; readonly texto: string } {
   const n = resultado.importadas;
@@ -449,6 +450,11 @@ export function frasesDoResultado(resultado: Resultado, porRegras = 0): { readon
   if (resultado.entraramPorOutra > 0) {
     frases.push(resultado.entraramPorOutra === 1 ? '1 linha já tinha entrado por outra importação e ficou de fora.'
       : `${resultado.entraramPorOutra} linhas já tinham entrado por outra importação e ficaram de fora.`);
+  }
+  const ligacoesPerdidas = resultado.ligacoesPerdidas ?? 0;
+  if (ligacoesPerdidas > 0) {
+    frases.push(ligacoesPerdidas === 1 ? '1 ligação não foi gravada: o previsto mudou depois da revisão.'
+      : `${ligacoesPerdidas.toLocaleString('pt-BR')} ligações não foram gravadas: os previstos mudaram depois da revisão.`);
   }
   const partes: string[] = [];
   const categorizados = Math.min(porRegras, n);

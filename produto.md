@@ -371,13 +371,26 @@ A importação de fatura de cartão, que usa a mesma tela, está no módulo 8 (F
   - **já importada:** a chave já existe (inclusive num lançamento excluído). É descartada;
   - **anterior ao saldo inicial da conta:** é descartada;
   - **provável duplicada:** mesma data e valor de um lançamento existente, com a mesma descrição, ou
-    de qualquer descrição se ele foi lançado à mão. Vem desmarcada e diz com qual se parece;
+    de qualquer descrição se ele foi lançado à mão. Vem desmarcada e diz com qual se parece. Desde a
+    07c, também a nova parecida com uma ocorrência de recorrência confirmada à mão (o lançamento à
+    mão ligado a ela), com até 3 dias e até 10% do valor dele (50% quando a recorrência varia):
+    "Parece Aluguel Fictício de novembro, confirmado à mão em 01/11.";
   - **nova.** Vem marcada, menos a de data futura (um agendamento do banco pode não acontecer).
 
   Cada linha para importar já vem com a categoria e a descrição legível da primeira regra de
   categorização que casar (módulo 7). Sem regra, a categoria é escolhida à mão, com a opção de usar
   a mesma nas outras linhas de mesma descrição; a escolha à mão vale sobre a da regra. O usuário pode
   desmarcar linhas antes de confirmar. A revisão conta as marcadas, sem somar valores.
+
+  **Ligação às recorrências (Fatia 07c)**, ver [ADR 0024](decisoes/0024-ligacao-da-importacao-com-as-recorrencias.md):
+  a linha para importar liga a uma ocorrência prevista ou atrasada da mesma conta, do mesmo tipo,
+  com até 3 dias e até 10% do previsto (50% quando varia), uma a uma (menos dias, depois menos
+  diferença de valor), no seletor "Ligar a", com "Não ligar"; só a linha que vem marcada vem
+  ligada, e desmarcar solta a ligação. A linha ligada ganha a descrição da recorrência (a do
+  extrato fica guardada) e a categoria dela, menos quando a categoria foi escolhida à mão; a regra
+  vem depois. Na confirmação, a ocorrência vira efetivada, ligada ao importado, com a data e o
+  valor do banco, e a ligação que não serve mais não é gravada; o resultado diz "3 previstos
+  confirmados pela importação".
 - Os limites de lançamentos (1.000 por mês e 100.000 no total) valem na confirmação, para todas as
   linhas marcadas: ou entram todas, ou nenhuma.
 - Reimportar o mesmo arquivo, ou um arquivo com período sobreposto, não duplica lançamentos. Um
@@ -400,7 +413,8 @@ A importação de fatura de cartão, que usa a mesma tela, está no módulo 8 (F
   volta a ser receita ou despesa, sem categoria; com o outro lado numa conta arquivada, o desfazer é
   recusado. Se uma despesa dela virou pagamento de fatura (módulo 8), o pagamento sai junto, e a fatura volta a ter o
   pendente; a confirmação avisa ("O pagamento de 09/11 sai, e a fatura de outubro de Cartão Horizonte volta a ter esse
-  valor pendente."). Com o cartão dele arquivado, o desfazer é recusado, e a tela avisa antes da confirmação.
+  valor pendente."). Com o cartão dele arquivado, o desfazer é recusado, e a tela avisa antes da confirmação. Desde a
+  07c, as ocorrências confirmadas pela importação voltam a ser previstas (ou atrasadas).
 - O registro da importação e o perfil de CSV não impedem excluir a conta: saem junto com ela, como
   os importados ignorados.
 - **Transferência entre contas próprias** aparece nos dois extratos e entra como despesa numa conta
@@ -646,7 +660,10 @@ Ver [ADR 0017](decisoes/0017-cartao-de-credito-faturas-e-parcelas.md), que subst
   se a fatura dela estiver paga.
 - **Compra e histórico:** compra importada só altera descrição, categoria e observação; excluir apaga de verdade as
   parcelas e reimportar a traz de volta. Desfazer apaga compras e parcelas, mas é recusado com cartão arquivado ou
-  parcela em fatura paga.
+  parcela em fatura paga. Desde a 07c, a compra à vista importada liga à prevista do cartão, com as regras da
+  importação de extrato (módulo 6); a ligação fica na compra. A compra à vista parecida com uma compra à mão que
+  confirmou uma ocorrência (até 3 dias e 10% do valor dela, 50% quando a recorrência varia) vem como provável
+  duplicada, desmarcada.
 - **Regras:** uma regra filtra todas as contas e cartões, uma conta ou um cartão. Compras e estornos de cartão contam uma
   vez, com data da compra e valor total, e a categoria alcança todas as parcelas.
 
@@ -697,7 +714,7 @@ Ver [ADR 0022](decisoes/0022-recorrencias-calculadas.md).
 - Conta, cartão ou categoria arquivados pausam a recorrência. Excluir a conta ou o cartão leva
   suas recorrências junto; uma recorrência é uso da categoria.
 - Para valores variáveis, como conta de luz, o previsto é uma estimativa e a confirmação usa o
-  valor real. Uma importação que traz um lançamento compatível pode sugerir a ligação (Fatia 07c).
+  valor real. Desde a 07c, a revisão da importação liga a linha compatível à ocorrência e a confirma (módulo 6).
 
 ### 11. Orçamento — Fatia 07
 
@@ -772,7 +789,7 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 | 06a | Dashboard e relatórios: página Relatórios, gráficos sem biblioteca e próximas faturas no Início | Concluída |
 | 06b | Exportação dos dados (LGPD): JSON completo e CSV dos lançamentos, com a senha | Concluída |
 | 07a | Recorrências: cadastro, previstos, confirmar, "Já lancei", pular, os previstos em Lançamentos e o card "A confirmar" | Concluída |
-| 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Implementada, aguardando publicação |
-| 07c | Ligação das recorrências na importação | — |
+| 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Concluída |
+| 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Implementada, aguardando publicação |
 | 07d | Orçamento | — |
 | 08 | Deploy, demo pública e README completo | — |

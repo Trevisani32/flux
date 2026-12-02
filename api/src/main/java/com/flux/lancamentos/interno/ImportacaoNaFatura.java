@@ -78,12 +78,13 @@ class ImportacaoNaFatura {
             return new LancamentosImportados.ExistenteNoCartao(lancamento.getId(), compra.getDataCompra(), fatura,
                     lancamento.getValor(), lancamento.getDescricao(), lancamento.getDescricaoBanco(), lancamento.getNumeroParcela(),
                     compra.getParcelas(), lancamento.getChaveImportacao(), lancamento.getImportacaoId(), lancamento.getCriadoEm(),
-                    pagamentos.paga(fatura, regras.hoje()));
+                    pagamentos.paga(fatura, regras.hoje()), compra.getId());
         }).toList();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    int gravar(Long usuarioId, Long cartaoId, YearMonth mes, Long importacaoId, List<LancamentosImportados.NovaNaFatura> novas) {
+    LancamentosImportados.GravadasNaFatura gravar(Long usuarioId, Long cartaoId, YearMonth mes, Long importacaoId,
+                                                  List<LancamentosImportados.NovaNaFatura> novas) {
         regras.travarCartoesECategorias(usuarioId);
         CartaoResumo cartao = cartao(usuarioId, cartaoId);
         FaturasDoCartao doCartao = FaturasDoCartao.carregar(faturas, usuarioId, cartao);
@@ -99,6 +100,7 @@ class ImportacaoNaFatura {
         Map<Long, CategoriaResumo> categoriasDoUsuario = categorias.listar(usuarioId).stream()
                 .collect(Collectors.toMap(CategoriaResumo::id, Function.identity()));
         int gravados = 0;
+        Map<Integer, Long> compraPorLinha = new java.util.LinkedHashMap<>();
         for (LancamentosImportados.NovaNaFatura nova : novas) {
             if (nova.categoriaId() != null) {
                 CategoriaResumo categoria = categoriasDoUsuario.get(nova.categoriaId());
@@ -114,16 +116,18 @@ class ImportacaoNaFatura {
             Compra compra = Compra.importada(usuarioId, tipo, importacaoId, regras.agora());
             compra.alterar(cartaoId, nova.data(), nova.valor().abs().multiply(BigDecimal.valueOf(total)), total, inicial, regras.agora());
             compra = compras.saveAndFlush(compra);
+            compraPorLinha.put(nova.linha(), compra.getId());
             for (int parcela = inicial; parcela <= total; parcela++) {
                 YearMonth daParcela = mes.plusMonths(parcela - inicial);
                 Fatura fatura = doCartao.obter(faturas, daParcela, regras.agora());
-                lancamentos.save(Lancamento.importadoNaFatura(usuarioId, cartaoId, fatura.getId(), fatura.getDataVencimento(), compra.getId(),
+                lancamentos.save(Lancamento.importadoNaFatura(usuarioId, cartaoId, fatura.getId(), fatura.getDataVencimento(),
+                        compra.getId(),
                         parcela, nova.valor(), nova.descricao(), nova.descricaoBanco(),
                         total == 1 ? nova.chave() : nova.chave() + ":" + parcela, importacaoId, nova.categoriaId(), regras.agora()));
                 gravados++;
             }
         }
-        return gravados;
+        return new LancamentosImportados.GravadasNaFatura(gravados, compraPorLinha);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

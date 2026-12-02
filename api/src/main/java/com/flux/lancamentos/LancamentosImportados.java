@@ -26,9 +26,9 @@ public interface LancamentosImportados {
     /**
      * Grava as linhas escolhidas como lançamentos importados da importação. Exige uma transação
      * aberta; pega as travas de contas e de categorias, confere os limites (decisão 24) e a
-     * categoria de cada linha.
+     * categoria de cada linha. Desde a Fatia 07c, devolve o id do lançamento gravado de cada linha, pelo número dela.
      */
-    void gravar(Long usuarioId, Long contaId, Long importacaoId, List<Novo> novos);
+    Map<Integer, Long> gravar(Long usuarioId, Long contaId, Long importacaoId, List<Novo> novos);
 
     /**
      * Apaga todos os lançamentos da importação, inclusive os editados e os ignorados. Antes, desfaz a
@@ -67,7 +67,8 @@ public interface LancamentosImportados {
 
     Long faturaParaImportar(Long usuarioId, Long cartaoId, YearMonth mes);
 
-    int gravarNaFatura(Long usuarioId, Long cartaoId, YearMonth fatura, Long importacaoId, List<NovaNaFatura> novas);
+    /** Desde a Fatia 07c, devolve também o id da compra gravada de cada linha, pelo número dela. */
+    GravadasNaFatura gravarNaFatura(Long usuarioId, Long cartaoId, YearMonth fatura, Long importacaoId, List<NovaNaFatura> novas);
 
     int corrigirParcelas(Long usuarioId, List<ValorDoBanco> valores);
 
@@ -134,9 +135,17 @@ public interface LancamentosImportados {
     record FaturaParaImportar(YearMonth mes, LocalDate fechamento, LocalDate vencimento, String situacao) {
     }
 
+    /** Uma parcela ou estorno que já existe no cartão; {@code compraId} (Fatia 07c) é a compra dela. */
     record ExistenteNoCartao(Long id, LocalDate dataCompra, YearMonth mes, BigDecimal valor, String descricao, String descricaoBanco,
                              int numeroParcela, int parcelas, String chaveImportacao, Long importacaoId, Instant criadoEm,
-                             boolean faturaPaga) {
+                             boolean faturaPaga, Long compraId) {
+        public ExistenteNoCartao(Long id, LocalDate dataCompra, YearMonth mes, BigDecimal valor, String descricao, String descricaoBanco,
+                                 int numeroParcela, int parcelas, String chaveImportacao, Long importacaoId, Instant criadoEm,
+                                 boolean faturaPaga) {
+            this(id, dataCompra, mes, valor, descricao, descricaoBanco, numeroParcela, parcelas, chaveImportacao, importacaoId, criadoEm,
+                    faturaPaga, null);
+        }
+
         public boolean manual() { return importacaoId == null; }
     }
 
@@ -145,5 +154,9 @@ public interface LancamentosImportados {
     }
 
     record ValorDoBanco(Long lancamentoId, BigDecimal valor) {
+    }
+
+    /** O que a importação da fatura gravou: os lançamentos (com as parcelas) e a compra de cada linha, pelo número dela. */
+    record GravadasNaFatura(int lancamentos, Map<Integer, Long> compras) {
     }
 }
