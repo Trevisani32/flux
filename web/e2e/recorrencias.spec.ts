@@ -28,10 +28,24 @@ function diaEMes(data: string): string {
   return `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 }
 
-function diaCurto(data: string): string {
+/** "03/12" no ano de hoje; "01/01/2027" noutro ano (amanhã de 31/12), como o `diaComAno` da página. */
+function diaComAno(data: string, hoje: string): string {
+  return data.slice(0, 4) === hoje.slice(0, 4) ? diaEMes(data) : `${diaEMes(data)}/${data.slice(0, 4)}`;
+}
+
+function diaCurto(data: string, hoje: string): string {
   const nomes = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const [ano, mes, dia] = data.split('-').map(Number);
-  return `${nomes[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, ${diaEMes(data)}`;
+  return `${nomes[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, ${diaComAno(data, hoje)}`;
+}
+
+/** As datas da semanal que começa em `inicio`, de 7 em 7 dias, dentro do mês dela: de 1 a 5, conforme o dia em que o teste roda. */
+function semanaisNoMes(inicio: string): string[] {
+  const datas: string[] = [];
+  for (let data = inicio; mesDaData(data) === mesDaData(inicio); data = somarDias(data, 7)) {
+    datas.push(data);
+  }
+  return datas;
 }
 
 async function criarContaPelaApi(
@@ -57,6 +71,14 @@ function ocorrencia(page: Page, descricao: string): Locator {
   return page.locator('app-linha-da-ocorrencia').filter({
     has: page.locator('.flux-ocorrencia__titulo', { hasText: new RegExp(`^${descricao}$`) }),
   });
+}
+
+/**
+ * A linha da ocorrência de uma data: o botão de toque da linha (o do celular, que existe também no desktop) tem o nome
+ * "{descrição}, previsto para {dd/MM}". Na lista do mês, uma semanal tem uma linha por semana.
+ */
+function ocorrenciaDoDia(page: Page, descricao: string, data: string): Locator {
+  return ocorrencia(page, descricao).filter({ has: page.locator(`[aria-label="${descricao}, previsto para ${diaEMes(data)}"]`) });
 }
 
 async function abrirNovaRecorrencia(page: Page): Promise<Locator> {
@@ -92,12 +114,12 @@ test('recorrências: cadastra, confirma, pula e desfaz, e os previstos em Lança
   await preencherRecorrenciaMensal(dialogoMensal, amanha);
   const ocorrenciasDaPrevia = dialogoMensal.locator('.recorrencia-dialogo__previa p:not(.recorrencia-dialogo__dica)');
   await expect(ocorrenciasDaPrevia).toHaveCount(5);
-  await expect(ocorrenciasDaPrevia.first()).toHaveText(diaCurto(amanha));
+  await expect(ocorrenciasDaPrevia.first()).toHaveText(diaCurto(amanha, hoje));
   await dialogoMensal.getByRole('button', { name: 'Salvar recorrência', exact: true }).click();
   await expect(dialogoMensal).toBeHidden();
   await expect(page.getByText('Recorrência criada.', { exact: true })).toBeVisible();
 
-  const aluguel = ocorrencia(page, 'Aluguel E2E');
+  const aluguel = ocorrenciaDoDia(page, 'Aluguel E2E', amanha);
   await expect(aluguel).toContainText(`amanhã, ${diaEMes(amanha)}`);
   expect(await semRolagemHorizontal(page)).toBe(true);
   if (ehDesktop(page)) {
@@ -121,7 +143,7 @@ test('recorrências: cadastra, confirma, pula e desfaz, e os previstos em Lança
   await dialogoSemanal.getByRole('button', { name: 'Salvar recorrência', exact: true }).click();
   await expect(dialogoSemanal).toBeHidden();
 
-  const diarista = ocorrencia(page, 'Diarista E2E');
+  const diarista = ocorrenciaDoDia(page, 'Diarista E2E', amanha);
   if (ehDesktop(page)) {
     await diarista.getByRole('button', { name: `Pular Diarista E2E de ${diaEMes(amanha)}` }).click();
   } else {
@@ -129,16 +151,18 @@ test('recorrências: cadastra, confirma, pula e desfaz, e os previstos em Lança
     await page.getByRole('dialog').getByRole('button', { name: 'Pular esta', exact: true }).click();
   }
   await expect(page.getByText(`Ocorrência de ${diaEMes(amanha)} pulada.`, { exact: true })).toBeVisible();
-  await expect(ocorrencia(page, 'Diarista E2E')).toHaveCount(0);
+  await expect(diarista).toHaveCount(0);
   await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
-  await expect(ocorrencia(page, 'Diarista E2E')).toBeVisible();
+  await expect(diarista).toBeVisible();
 
   await irPeloMenu(page, 'Lançamentos');
   if (mesDaData(amanha) !== mesDaData(hoje)) {
     await page.getByRole('button', { name: 'Próximo mês', exact: true }).click();
   }
   await expect(page.locator('.flux-faixa-previstos')).toContainText('Previstos');
-  const previsto = ocorrencia(page, 'Diarista E2E');
+  // A semanal tem uma linha por semana no mês de amanhã (1 em 26/11; 5 em 01/12): todas na lista, e a de amanhã com "Previsto".
+  await expect(ocorrencia(page, 'Diarista E2E')).toHaveCount(semanaisNoMes(amanha).length);
+  const previsto = ocorrenciaDoDia(page, 'Diarista E2E', amanha);
   await expect(previsto).toContainText('Previsto');
   await expect(previsto).toContainText('Diarista E2E');
   await page.getByRole('button', { name: 'Previstos', exact: true }).click();
