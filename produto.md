@@ -799,5 +799,5 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 | 07a | Recorrências: cadastro, previstos, confirmar, "Já lancei", pular, os previstos em Lançamentos e o card "A confirmar" | Concluída |
 | 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Concluída |
 | 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Concluída |
-| 07d | Orçamento: limites por categoria e subcategoria, gasto igual a Relatórios, previsto à parte, copiar do mês anterior e a linha no Início | Implementada, aguardando publicação |
+| 07d | Orçamento: limites por categoria e subcategoria, gasto igual a Relatórios, previsto à parte, copiar do mês anterior e a linha no Início | Concluída |
 | 08 | Deploy, demo pública e README completo | — |
