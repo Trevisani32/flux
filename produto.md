@@ -790,6 +790,6 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 | 06b | Exportação dos dados (LGPD): JSON completo e CSV dos lançamentos, com a senha | Concluída |
 | 07a | Recorrências: cadastro, previstos, confirmar, "Já lancei", pular, os previstos em Lançamentos e o card "A confirmar" | Concluída |
 | 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Concluída |
-| 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Implementada, aguardando publicação |
+| 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Concluída |
 | 07d | Orçamento | — |
 | 08 | Deploy, demo pública e README completo | — |
