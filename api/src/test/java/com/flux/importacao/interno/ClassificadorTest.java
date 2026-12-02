@@ -13,6 +13,7 @@ import com.flux.importacao.interno.Classificador.Situacao;
 import com.flux.importacao.interno.leitura.ExtratoLido;
 import com.flux.importacao.interno.leitura.LeitorOfx;
 import com.flux.lancamentos.LancamentosImportados.Existente;
+import com.flux.recorrencias.RecorrenciasNaImportacao.ConfirmadaAMao;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -156,6 +157,81 @@ class ClassificadorTest {
 
         assertThat(classificadas).extracting(Classificada::chave).containsExactly("ID:11:n2", "ID:11:n3");
         assertThat(classificadas).allMatch(Classificada::marcada);
+    }
+
+    @Test
+    void aConfirmadaAMaoViraProvavelAte3DiasEDezPorCento() {
+        List<Existente> existentes = List.of(manual(1, "2026-11-01", "-1850.00", "Aluguel Fictício"));
+        Map<Long, ConfirmadaAMao> confirmadas = Map.of(1L, confirmada(1, false));
+        Classificada primeira = sozinha("2026-11-04", "-1850.00", existentes, confirmadas);
+        assertThat(List.of(primeira.situacao(), primeira.marcada(), primeira.parecido().id(), primeira.confirmada().recorrenciaId()))
+                .containsExactly(Situacao.PROVAVEL, false, 1L, 7L);
+        List<Situacao> situacoes = List.of(
+                sozinha("2026-11-05", "-1850.00", existentes, confirmadas).situacao(),
+                sozinha("2026-10-29", "-2035.00", existentes, confirmadas).situacao(),
+                sozinha("2026-11-02", "-2035.01", existentes, confirmadas).situacao(),
+                sozinha("2026-11-02", "-1665.00", existentes, confirmadas).situacao(),
+                sozinha("2026-11-02", "-1664.99", existentes, confirmadas).situacao(),
+                sozinha("2026-11-02", "1850.00", existentes, confirmadas).situacao(),
+                sozinha("2026-11-03", "-1850.00", existentes, Map.of()).situacao());
+        assertThat(situacoes).containsExactly(Situacao.NOVA, Situacao.PROVAVEL, Situacao.NOVA, Situacao.PROVAVEL,
+                Situacao.NOVA, Situacao.NOVA, Situacao.NOVA);
+    }
+
+    @Test
+    void naQueVariaAConfirmadaAMaoAceitaMetade() {
+        List<Existente> existentes = List.of(manual(1, "2026-11-01", "-200.00", "Conta de luz Fictícia"));
+        Map<Long, ConfirmadaAMao> confirmadas = Map.of(1L, confirmada(1, true));
+        List<Situacao> situacoes = List.of(
+                sozinha("2026-11-03", "-300.00", existentes, confirmadas).situacao(),
+                sozinha("2026-11-03", "-300.01", existentes, confirmadas).situacao(),
+                sozinha("2026-11-03", "-100.00", existentes, confirmadas).situacao(),
+                sozinha("2026-11-03", "-99.99", existentes, confirmadas).situacao());
+        assertThat(situacoes).containsExactly(Situacao.PROVAVEL, Situacao.NOVA, Situacao.PROVAVEL, Situacao.NOVA);
+    }
+
+    @Test
+    void aRegraDeSempreVemAntesECadaLancamentoCasaComUmaLinha() {
+        List<ExtratoLido.Linha> arquivo = linhas(linha(1, "2026-11-03", "-1850.00", "TED ALUGUEL IMOB FICT", null),
+                linha(2, "2026-11-01", "-1850.00", "TED ALUGUEL", null), linha(3, "2026-11-02", "-1850.00", "TED ALUGUEL 2", null));
+        List<Classificada> uma = Classificador.classificar(CONTA, arquivo, List.of(manual(1, "2026-11-01", "-1850.00", "Aluguel Fictício")),
+                Map.of(1L, confirmada(1, false)), SALDO_INICIAL, HOJE);
+        assertThat(situacoes(uma)).containsExactly(Situacao.NOVA, Situacao.PROVAVEL, Situacao.NOVA);
+        assertThat(uma.get(1).parecido().id()).isEqualTo(1L);
+        assertThat(uma.get(1).confirmada()).isEqualTo(confirmada(1, false));
+        List<Classificada> duas = Classificador.classificar(CONTA, arquivo, List.of(manual(1, "2026-11-01", "-1850.00", "Aluguel Fictício"),
+                manual(2, "2026-11-02", "-1850.00", "Aluguel Fictício")), Map.of(1L, confirmada(1, false), 2L, confirmada(2, false)),
+                SALDO_INICIAL, HOJE);
+        assertThat(situacoes(duas)).containsExactly(Situacao.NOVA, Situacao.PROVAVEL, Situacao.PROVAVEL);
+        assertThat(List.of(duas.get(1).parecido().id(), duas.get(2).parecido().id())).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void aDisputaDaConfirmacaoAMaoFicaComAMaisPerto() {
+        List<Existente> existentes = List.of(manual(1, "2026-11-01", "-1850.00", "Aluguel Fictício"));
+        Map<Long, ConfirmadaAMao> confirmadas = Map.of(1L, confirmada(1, false));
+        List<Classificada> porDias = Classificador.classificar(CONTA, linhas(linha(1, "2026-11-04", "-1850.00", "TED ALUGUEL 4", null),
+                linha(2, "2026-11-02", "-1850.00", "TED ALUGUEL 2", null)), existentes, confirmadas, SALDO_INICIAL, HOJE);
+        assertThat(situacoes(porDias)).containsExactly(Situacao.NOVA, Situacao.PROVAVEL);
+        List<Classificada> porData = Classificador.classificar(CONTA, linhas(linha(1, "2026-11-03", "-1850.00", "TED ALUGUEL 3", null),
+                linha(2, "2026-10-30", "-1850.00", "TED ALUGUEL 30", null)), existentes, confirmadas, SALDO_INICIAL, HOJE);
+        assertThat(situacoes(porData)).containsExactly(Situacao.NOVA, Situacao.PROVAVEL);
+        List<Classificada> porValor = Classificador.classificar(CONTA, linhas(linha(1, "2026-11-02", "-1900.00", "TED ALUGUEL A", null),
+                linha(2, "2026-11-02", "-1860.00", "TED ALUGUEL B", null)), existentes, confirmadas, SALDO_INICIAL, HOJE);
+        assertThat(situacoes(porValor)).containsExactly(Situacao.NOVA, Situacao.PROVAVEL);
+    }
+
+    private static Classificada sozinha(String data, String valor, List<Existente> existentes, Map<Long, ConfirmadaAMao> confirmadas) {
+        return Classificador.classificar(CONTA, linhas(linha(1, data, valor, "TED FICT", null)), existentes, confirmadas, SALDO_INICIAL,
+                HOJE).getFirst();
+    }
+
+    private static Existente manual(long id, String data, String valor, String descricao) {
+        return new Existente(id, LocalDate.parse(data), new BigDecimal(valor), descricao, null, null, null, CRIADO, null);
+    }
+
+    private static ConfirmadaAMao confirmada(long id, boolean varia) {
+        return new ConfirmadaAMao(id, 7L, "Aluguel Fictício", "MENSAL", LocalDate.of(2026, 11, 1), varia);
     }
 
     private static List<Situacao> situacoes(List<Classificada> classificadas) {

@@ -11,6 +11,7 @@ import java.util.Set;
 import com.flux.compartilhado.texto.TextoComparavel;
 import com.flux.importacao.interno.leitura.ExtratoLido;
 import com.flux.lancamentos.LancamentosImportados.Existente;
+import com.flux.recorrencias.RecorrenciasNaImportacao;
 
 /**
  * Classifica cada linha do arquivo, nesta ordem (decisão 14): fica de fora (ilegível, valor
@@ -29,7 +30,7 @@ final class Classificador {
      * (a nova, menos a futura). {@code parecido}: com quem a provável duplicada se parece.
      */
     record Classificada(ExtratoLido.Linha linha, String chave, Situacao situacao, Motivo motivo, boolean marcada,
-                        boolean futuro, Existente parecido, boolean excluida) {
+                        boolean futuro, Existente parecido, boolean excluida, RecorrenciasNaImportacao.ConfirmadaAMao confirmada) {
 
         boolean importavel() {
             return situacao == Situacao.NOVA || situacao == Situacao.PROVAVEL;
@@ -41,6 +42,13 @@ final class Classificador {
 
     static List<Classificada> classificar(long contaId, List<ExtratoLido.Linha> linhas, List<Existente> existentes,
                                           LocalDate saldoInicial, LocalDate hoje) {
+        return classificar(contaId, linhas, existentes, Map.of(), saldoInicial, hoje);
+    }
+
+    /** {@code confirmadas}: pelo id do lançamento, os lançados à mão ligados a uma ocorrência efetivada (decisão 37 da 07c). */
+    static List<Classificada> classificar(long contaId, List<ExtratoLido.Linha> linhas, List<Existente> existentes,
+                                          Map<Long, RecorrenciasNaImportacao.ConfirmadaAMao> confirmadas, LocalDate saldoInicial,
+                                          LocalDate hoje) {
         Map<Integer, Chaves.DaLinha> chaves = Chaves.doArquivo(contaId, linhas);
         Map<String, Existente> porChave = new HashMap<>();
         existentes.stream().filter(existente -> existente.chaveImportacao() != null)
@@ -62,7 +70,7 @@ final class Classificador {
         for (ExtratoLido.Linha linha : linhas) {
             Motivo motivo = motivoDeFora(linha, limite);
             if (motivo != null) {
-                classificadas.add(new Classificada(linha, null, Situacao.FORA, motivo, false, false, null, false));
+                classificadas.add(new Classificada(linha, null, Situacao.FORA, motivo, false, false, null, false, null));
                 continue;
             }
             String chave = chaveDaLinha.get(linha.numero());
@@ -70,20 +78,36 @@ final class Classificador {
             Existente jaImportado = porChave.get(chave);
             if (jaImportado != null) {
                 classificadas.add(new Classificada(linha, chave, Situacao.JA_IMPORTADA, null, false, futuro, jaImportado,
-                        jaImportado.ignorado()));
+                        jaImportado.ignorado(), null));
             } else if (linha.data().isBefore(saldoInicial)) {
-                classificadas.add(new Classificada(linha, chave, Situacao.ANTES_DO_SALDO_INICIAL, null, false, futuro, null, false));
+                classificadas.add(new Classificada(linha, chave, Situacao.ANTES_DO_SALDO_INICIAL, null, false, futuro, null, false, null));
             } else {
                 Existente parecido = parecido(linha, existentes, pareados);
                 if (parecido != null) {
                     pareados.add(parecido.id());
                     classificadas.add(new Classificada(linha, chave, Situacao.PROVAVEL, null, false, futuro, parecido,
-                            parecido.ignorado()));
+                            parecido.ignorado(), confirmadas.get(parecido.id())));
                 } else {
-                    classificadas.add(new Classificada(linha, chave, Situacao.NOVA, null, !futuro, futuro, null, false));
+                    classificadas.add(new Classificada(linha, chave, Situacao.NOVA, null, !futuro, futuro, null, false, null));
                 }
             }
         }
+        // Decisão 37 da Fatia 07c: depois da regra de sempre em todas as linhas, a nova parecida com uma ocorrência confirmada à
+        // mão vira provável duplicada, um a um, pela ordem da ProvavelDaConfirmacao.
+        List<ExtratoLido.Linha> novas = classificadas.stream().filter(classificada -> classificada.situacao() == Situacao.NOVA)
+                .map(Classificada::linha).toList();
+        List<ProvavelDaConfirmacao.Alvo> alvos = existentes.stream()
+                .filter(existente -> confirmadas.containsKey(existente.id()) && !existente.ignorado())
+                .map(existente -> new ProvavelDaConfirmacao.Alvo(existente.id(), existente.data(), existente.valor(),
+                        confirmadas.get(existente.id()))).toList();
+        Map<Integer, ProvavelDaConfirmacao.Alvo> escolhidos = ProvavelDaConfirmacao.escolher(novas, alvos, pareados);
+        Map<Long, Existente> porId = new HashMap<>();
+        existentes.forEach(existente -> porId.put(existente.id(), existente));
+        classificadas.replaceAll(classificada -> {
+            ProvavelDaConfirmacao.Alvo alvo = escolhidos.get(classificada.linha().numero());
+            return alvo == null ? classificada : new Classificada(classificada.linha(), classificada.chave(), Situacao.PROVAVEL, null,
+                    false, classificada.futuro(), porId.get(alvo.id()), false, alvo.confirmada());
+        });
         return classificadas;
     }
 

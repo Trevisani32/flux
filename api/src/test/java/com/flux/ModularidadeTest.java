@@ -43,7 +43,7 @@ class ModularidadeTest {
         assertThat(dependenciasDiretas("categorizacao")).containsExactlyInAnyOrder("compartilhado", "contas", "categorias", "cartoes",
                 "lancamentos");
         assertThat(dependenciasDiretas("importacao"))
-                .containsExactlyInAnyOrder("compartilhado", "contas", "lancamentos", "categorizacao", "cartoes");
+                .containsExactlyInAnyOrder("compartilhado", "contas", "lancamentos", "categorizacao", "cartoes", "recorrencias");
         assertThat(dependenciasDiretas("relatorios")).containsExactlyInAnyOrder("compartilhado");
         assertThat(dependenciasDiretas("exportacao")).containsExactlyInAnyOrder("compartilhado", "acesso");
         assertThat(dependenciasDiretas("acesso"))
@@ -54,9 +54,13 @@ class ModularidadeTest {
                 "recorrencias")) {
             assertThat(dependenciasDiretas(modulo)).doesNotContain("relatorios", "exportacao");
         }
-        for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "importacao", "acesso", "relatorios",
-                "exportacao")) {
+        for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "acesso",
+                "relatorios", "exportacao")) {
             assertThat(dependenciasDiretas(modulo)).doesNotContain("recorrencias");
+        }
+        for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "acesso", "relatorios", "exportacao",
+                "recorrencias", "projecao")) {
+            assertThat(dependenciasDiretas(modulo)).doesNotContain("importacao");
         }
         for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "importacao", "acesso", "relatorios",
                 "exportacao", "recorrencias")) {

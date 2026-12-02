@@ -15,6 +15,7 @@ import com.flux.importacao.interno.Classificador.Motivo;
 import com.flux.importacao.interno.Classificador.Situacao;
 import com.flux.importacao.interno.leitura.ExtratoLido;
 import com.flux.lancamentos.LancamentosImportados.ExistenteNoCartao;
+import com.flux.recorrencias.RecorrenciasNaImportacao;
 
 /**
  * Fatia 05c (decisões 40 a 43): classifica cada linha da fatura, na ordem da importação da conta (decisão 14 da 04a), sem
@@ -51,7 +52,8 @@ final class ClassificadorDaFatura {
      * {@code PARCELA_DO_ARQUIVO}, a parcela do arquivo que já cria esta.
      */
     record Classificada(ExtratoLido.Linha linha, ParcelaNaDescricao.Parcela parcela, String chave, Situacao situacao, Motivo motivo,
-                        boolean marcada, boolean futuro, ExistenteNoCartao parecido, Integer parcelaQueCobre) {
+                        boolean marcada, boolean futuro, ExistenteNoCartao parecido, Integer parcelaQueCobre,
+                        RecorrenciasNaImportacao.ConfirmadaAMao confirmada) {
 
         boolean importavel() {
             return situacao == Situacao.NOVA || situacao == Situacao.PROVAVEL;
@@ -87,6 +89,13 @@ final class ClassificadorDaFatura {
 
     static List<Classificada> classificar(long cartaoId, List<ExtratoLido.Linha> linhas, List<ExistenteNoCartao> existentes,
                                           YearMonth fatura, LocalDate hoje) {
+        return classificar(cartaoId, linhas, existentes, Map.of(), fatura, hoje);
+    }
+
+    /** {@code confirmadas}: pelo id da compra, as compras à vista à mão ligadas a uma ocorrência efetivada (decisão 37 da 07c). */
+    static List<Classificada> classificar(long cartaoId, List<ExtratoLido.Linha> linhas, List<ExistenteNoCartao> existentes,
+                                          Map<Long, RecorrenciasNaImportacao.ConfirmadaAMao> confirmadas, YearMonth fatura,
+                                          LocalDate hoje) {
         Map<Integer, ParcelaNaDescricao.Parcela> parcelas = parcelas(linhas);
         Map<Integer, Chaves.DaFatura> chaves = Chaves.daFatura(cartaoId, linhas, parcelas);
         Map<String, ExistenteNoCartao> porChave = new HashMap<>();
@@ -132,7 +141,7 @@ final class ClassificadorDaFatura {
             ParcelaNaDescricao.Parcela parcela = parcelas.get(linha.numero());
             Motivo motivo = motivoDeFora(linha, ate, desde);
             if (motivo != null) {
-                classificadas.add(new Classificada(linha, parcela, null, Situacao.FORA, motivo, false, false, null, null));
+                classificadas.add(new Classificada(linha, parcela, null, Situacao.FORA, motivo, false, false, null, null, null));
                 continue;
             }
             String chave = chaveDaLinha.get(linha.numero());
@@ -141,25 +150,43 @@ final class ClassificadorDaFatura {
             ExistenteNoCartao jaImportado = porChave.get(chave);
             if (jaImportado != null) {
                 classificadas.add(new Classificada(linha, parcela, base == null ? chave : base, Situacao.JA_IMPORTADA, null, false, futuro,
-                        jaImportado, null));
+                        jaImportado, null, null));
             } else if (base != null && primeiraNoFlux.containsKey(base) && primeiraNoFlux.get(base) > parcela.numero()) {
                 classificadas.add(new Classificada(linha, parcela, base, Situacao.FORA, Motivo.COMPRA_JA_NO_FLUX, false, futuro, null,
-                        primeiraNoFlux.get(base)));
+                        primeiraNoFlux.get(base), null));
             } else if (base != null && menorDoArquivo.get(base) < parcela.numero()) {
                 classificadas.add(new Classificada(linha, parcela, base, Situacao.FORA, Motivo.PARCELA_DO_ARQUIVO, false, futuro, null,
-                        menorDoArquivo.get(base)));
+                        menorDoArquivo.get(base), null));
             } else {
                 ExistenteNoCartao parecido = parecido(linha, parcela, existentes, pareados, fatura);
                 if (parecido != null) {
                     pareados.add(parecido.id());
                     classificadas.add(new Classificada(linha, parcela, base == null ? chave : base, Situacao.PROVAVEL, null, false, futuro,
-                            parecido, null));
+                            parecido, null, parecido.compraId() == null ? null : confirmadas.get(parecido.compraId())));
                 } else {
                     classificadas.add(new Classificada(linha, parcela, base == null ? chave : base, Situacao.NOVA, null, !futuro, futuro,
-                            null, null));
+                            null, null, null));
                 }
             }
         }
+        // Decisão 37 da Fatia 07c: depois da regra de sempre, a compra à vista nova parecida com uma compra à vista à mão ligada a
+        // uma ocorrência vira provável duplicada, um a um, pela ordem da ProvavelDaConfirmacao.
+        List<ExtratoLido.Linha> novas = classificadas.stream()
+                .filter(item -> item.situacao() == Situacao.NOVA && item.parcela() == null && item.linha().valor().signum() < 0)
+                .map(Classificada::linha).toList();
+        List<ProvavelDaConfirmacao.Alvo> alvos = existentes.stream()
+                .filter(existente -> existente.parcelas() == 1 && existente.compraId() != null
+                        && confirmadas.containsKey(existente.compraId()))
+                .map(existente -> new ProvavelDaConfirmacao.Alvo(existente.id(), existente.dataCompra(), existente.valor(),
+                        confirmadas.get(existente.compraId()))).toList();
+        Map<Integer, ProvavelDaConfirmacao.Alvo> escolhidos = ProvavelDaConfirmacao.escolher(novas, alvos, pareados);
+        Map<Long, ExistenteNoCartao> porId = new HashMap<>();
+        existentes.forEach(existente -> porId.put(existente.id(), existente));
+        classificadas.replaceAll(item -> {
+            ProvavelDaConfirmacao.Alvo alvo = escolhidos.get(item.linha().numero());
+            return alvo == null ? item : new Classificada(item.linha(), null, item.chave(), Situacao.PROVAVEL, null, false,
+                    item.futuro(), porId.get(alvo.id()), null, alvo.confirmada());
+        });
         return classificadas;
     }
 

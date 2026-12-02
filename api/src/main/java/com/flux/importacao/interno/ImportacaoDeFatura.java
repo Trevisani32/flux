@@ -35,6 +35,7 @@ import com.flux.importacao.interno.leitura.LeitorOfx;
 import com.flux.importacao.interno.leitura.FormatoCsv;
 import com.flux.importacao.interno.leitura.TextoDoArquivo;
 import com.flux.lancamentos.LancamentosImportados;
+import com.flux.recorrencias.RecorrenciasNaImportacao;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -49,10 +50,13 @@ class ImportacaoDeFatura {
     private final CartoesConsulta cartoes;
     private final ContasConsulta contas;
     private final RegrasDeCategorizacao regras;
+    private final RecorrenciasNaImportacao recorrencias;
     private final Clock clock;
 
     ImportacaoDeFatura(ImportacaoRepository importacoes, PerfilCsvRepository perfis, LancamentosImportados importados,
-                        CartoesConsulta cartoes, ContasConsulta contas, RegrasDeCategorizacao regras, Clock clock) {
+                        CartoesConsulta cartoes, ContasConsulta contas, RegrasDeCategorizacao regras,
+                        RecorrenciasNaImportacao recorrencias, Clock clock) {
+        this.recorrencias = recorrencias;
         this.importacoes = importacoes;
         this.perfis = perfis;
         this.importados = importados;
@@ -77,9 +81,19 @@ class ImportacaoDeFatura {
         }
         List<ClassificadorDaFatura.Classificada> classificadas = classificar(usuarioId, cartao.id(), escolhida, extrato, hoje);
         Map<Integer, RegrasDeCategorizacao.Sugestao> sugestoes = sugestoes(usuarioId, cartao.id(), classificadas);
+        List<RecorrenciasNaImportacao.Movimento> movimentos = classificadas.stream()
+                .filter(ImportacaoDeFatura::liga)
+                .map(linha -> new RecorrenciasNaImportacao.Movimento(linha.linha().numero(), linha.linha().data(),
+                        linha.linha().valor(), linha.marcada()))
+                .toList();
+        List<RecorrenciasNaImportacao.Candidatas> candidatas = recorrencias.candidatas(usuarioId, null, cartao.id(), movimentos);
+        Map<Integer, RecorrenciasNaImportacao.Candidatas> ligacoes = candidatas.stream()
+                .collect(Collectors.toMap(RecorrenciasNaImportacao.Candidatas::linha, Function.identity()));
         List<PreviaResponse.Linha> linhas = classificadas.stream().sorted(Comparator.comparing(
-                        (ClassificadorDaFatura.Classificada linha) -> linha.linha().data(), Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparingInt(linha -> linha.linha().numero()).reversed()).map(linha -> linha(linha, sugestoes.get(linha.linha().numero())))
+                        (ClassificadorDaFatura.Classificada linha) -> linha.linha().data(),
+                        Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparingInt(linha -> linha.linha().numero()).reversed())
+                .map(linha -> linha(linha, sugestoes.get(linha.linha().numero()), ligacoes.get(linha.linha().numero())))
                 .toList();
         List<LocalDate> datas = extrato.linhas().stream().filter(ExtratoLido.Linha::legivel).map(ExtratoLido.Linha::data).toList();
         String hash = Chaves.sha256(bytes);
@@ -116,6 +130,7 @@ class ImportacaoDeFatura {
         Set<Integer> vistas = new HashSet<>();
         List<LancamentosImportados.NovaNaFatura> novas = new ArrayList<>();
         List<LancamentosImportados.ValorDoBanco> valores = new ArrayList<>();
+        List<ConfirmarRequest.Escolha> comOcorrencia = new ArrayList<>();
         int porOutra = 0;
         for (ConfirmarRequest.Escolha escolha : pedido.linhas()) {
             ClassificadorDaFatura.Classificada linha = porLinha.get(escolha.linha());
@@ -131,11 +146,15 @@ class ImportacaoDeFatura {
                         escolha.descricao() == null || escolha.descricao().isBlank() ? linha.descricaoDoExtrato() : escolha.descricao(),
                         linha.descricaoDoExtrato(), linha.chave(), linha.parcela() == null ? null : linha.parcela().numero(),
                         linha.parcela() == null ? null : linha.parcela().parcelas(), escolha.categoriaId()));
+                if (escolha.ocorrencia() != null) {
+                    comOcorrencia.add(escolha);
+                }
             }
         }
         int corrigidas = importados.corrigirParcelas(usuarioId, valores);
         Long importacaoId = null;
         int lancamentos = 0;
+        Map<Integer, Long> compras = Map.of();
         int importaveis = Math.toIntExact(porLinha.values().stream().filter(linha -> linha.situacao() == Situacao.NOVA
                 || linha.situacao() == Situacao.PROVAVEL).count());
         int desmarcadas = importaveis - novas.size();
@@ -151,15 +170,41 @@ class ImportacaoDeFatura {
                     pedido.hash(), datas.stream().min(Comparator.naturalOrder()).orElse(hoje),
                     datas.stream().max(Comparator.naturalOrder()).orElse(hoje), quantidades, agora()));
             importacaoId = importacao.getId();
-            lancamentos = importados.gravarNaFatura(usuarioId, cartao.id(), escolhida, importacaoId, novas);
+            LancamentosImportados.GravadasNaFatura gravadas = importados.gravarNaFatura(usuarioId, cartao.id(), escolhida,
+                    importacaoId, novas);
+            lancamentos = gravadas.lancamentos();
+            compras = gravadas.compras();
         }
+        Map<Integer, Long> compraDaLinha = compras;
+        List<RecorrenciasNaImportacao.Ligacao> pedidas = comOcorrencia.stream().map(escolha -> {
+            ExtratoLido.Linha linha = porLinha.get(escolha.linha()).linha();
+            return new RecorrenciasNaImportacao.Ligacao(linha.numero(), linha.data(), linha.valor(), escolha.ocorrencia().recorrenciaId(),
+                    escolha.ocorrencia().periodo(), null, liga(porLinha.get(escolha.linha())) ? compraDaLinha.get(linha.numero()) : null);
+        }).toList();
+        List<RecorrenciasNaImportacao.Confirmada> confirmadas = recorrencias.confirmar(usuarioId, null, cartao.id(), pedidas);
+        List<ResultadoResponse.PrevistoConfirmado> previstos = confirmadas.stream()
+                .sorted(Comparator.comparing((RecorrenciasNaImportacao.Confirmada c) -> porLinha.get(c.linha()).linha().data())
+                        .thenComparingInt(RecorrenciasNaImportacao.Confirmada::linha).reversed())
+                .map(c -> new ResultadoResponse.PrevistoConfirmado(c.recorrenciaId(), c.periodo(), c.descricao(), c.data())).toList();
         List<ResultadoResponse.Parcelada> parceladas = novas.stream().filter(nova -> nova.parcelas() != null)
                 .map(nova -> new ResultadoResponse.Parcelada(nova.descricao(), nova.parcela(), nova.parcelas())).toList();
         long deFora = porLinha.values().stream().filter(linha -> linha.situacao() == Situacao.FORA).count();
         long ja = porLinha.values().stream().filter(linha -> linha.situacao() == Situacao.JA_IMPORTADA).count();
         return new ResultadoResponse(importacaoId, null, null, novas.size(), desmarcadas, (int) ja - porOutra - corrigidas, (int) deFora,
                 porOutra, null, null,
-                List.of(), cartao.id(), cartao.nome(), escolhida.toString(), lancamentos, parceladas, corrigidas);
+                List.of(), cartao.id(), cartao.nome(), escolhida.toString(), lancamentos, parceladas, corrigidas, previstos,
+                pedidas.size() - confirmadas.size());
+    }
+
+    /** Fatia 07c (decisão 37): a recorrência da compra à vista à mão com que a provável se parece, ou nula. */
+    private static PreviaResponse.Recorrencia recorrencia(RecorrenciasNaImportacao.ConfirmadaAMao confirmada) {
+        return confirmada == null ? null : new PreviaResponse.Recorrencia(confirmada.recorrenciaId(), confirmada.descricao(),
+                confirmada.frequencia(), confirmada.periodo());
+    }
+
+    /** Fatia 07c: só a compra à vista liga a uma ocorrência (a recorrência do cartão confirma compra à vista). */
+    private static boolean liga(ClassificadorDaFatura.Classificada linha) {
+        return linha.importavel() && linha.parcela() == null && linha.linha().valor().signum() < 0;
     }
 
     void desfazer(Long usuarioId, Importacao importacao) {
@@ -173,9 +218,14 @@ class ImportacaoDeFatura {
         Map<Integer, ParcelaNaDescricao.Parcela> parcelas = ClassificadorDaFatura.parcelas(extrato.linhas());
         Map<Integer, Chaves.DaFatura> chaves = Chaves.daFatura(cartaoId, extrato.linhas(), parcelas);
         List<LancamentosImportados.ExistenteNoCartao> existentes = datas.isEmpty() ? List.of() : importados.existentesNoCartao(usuarioId,
-                cartaoId, fatura, datas.stream().min(Comparator.naturalOrder()).orElseThrow(),
-                datas.stream().max(Comparator.naturalOrder()).orElseThrow(), Chaves.todasDaFatura(chaves));
-        return ClassificadorDaFatura.classificar(cartaoId, extrato.linhas(), existentes, fatura, hoje);
+                cartaoId, fatura, datas.stream().min(Comparator.naturalOrder()).orElseThrow().minusDays(RecorrenciasNaImportacao.DIAS),
+                datas.stream().max(Comparator.naturalOrder()).orElseThrow().plusDays(RecorrenciasNaImportacao.DIAS),
+                Chaves.todasDaFatura(chaves));
+        Map<Long, RecorrenciasNaImportacao.ConfirmadaAMao> confirmadas = recorrencias.confirmadasAMaoNoCartao(usuarioId, existentes.stream()
+                        .filter(existente -> existente.manual() && existente.parcelas() == 1 && existente.compraId() != null)
+                        .map(LancamentosImportados.ExistenteNoCartao::compraId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(RecorrenciasNaImportacao.ConfirmadaAMao::alvoId, Function.identity()));
+        return ClassificadorDaFatura.classificar(cartaoId, extrato.linhas(), existentes, confirmadas, fatura, hoje);
     }
 
     private ExtratoLido ler(Long usuarioId, Long cartaoId, byte[] bytes) {
@@ -269,17 +319,21 @@ class ImportacaoDeFatura {
     }
 
     private static PreviaResponse.Linha linha(ClassificadorDaFatura.Classificada classificada,
-                                              RegrasDeCategorizacao.Sugestao sugestao) {
+                                              RegrasDeCategorizacao.Sugestao sugestao, RecorrenciasNaImportacao.Candidatas ligacao) {
         ExtratoLido.Linha linha = classificada.linha();
         var parecido = classificada.parecido();
-        return new PreviaResponse.Linha(linha.numero(), linha.data(), linha.descricao(), linha.valor(), classificada.situacao().name(),
-                classificada.motivo() == null ? null : classificada.motivo().name(), classificada.marcada(), classificada.futuro(), linha.erro(),
+        return new PreviaResponse.Linha(linha.numero(), linha.data(), linha.descricao(), linha.valor(),
+                classificada.situacao().name(), classificada.motivo() == null ? null : classificada.motivo().name(),
+                classificada.marcada(), classificada.futuro(), linha.erro(),
                 parecido == null ? null : new PreviaResponse.Parecido(parecido.descricao(), parecido.dataCompra(), parecido.manual(), false,
-                        parecido.criadoEm(), null), sugestao == null ? null : new PreviaResponse.Sugestao(sugestao.regraId(),
+                        parecido.criadoEm(), null, recorrencia(classificada.confirmada())),
+                sugestao == null ? null : new PreviaResponse.Sugestao(sugestao.regraId(),
                         sugestao.posicao(), sugestao.condicao(), sugestao.texto(), sugestao.categoriaId(), sugestao.descricao()),
                         classificada.parcela() == null ? null : classificada.parcela().numero(),
                 classificada.parcela() == null ? null : classificada.parcela().parcelas(), classificada.parcelaQueCobre(),
-                classificada.descricaoDoExtrato(), classificada.valorNoFlux());
+                classificada.descricaoDoExtrato(), classificada.valorNoFlux(), ligacao == null ? List.of() : ligacao.candidatas(),
+                ligacao == null || ligacao.sugerida() == null ? null
+                        : new PreviaResponse.Ocorrencia(ligacao.sugerida().recorrenciaId(), ligacao.sugerida().periodo()));
     }
 
     private static PreviaResponse.Fatura fatura(LancamentosImportados.FaturaParaImportar fatura) {

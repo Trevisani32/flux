@@ -57,7 +57,7 @@ public class ImportadosNosLancamentos implements LancamentosImportados {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void gravar(Long usuarioId, Long contaId, Long importacaoId, List<Novo> novos) {
+    public Map<Integer, Long> gravar(Long usuarioId, Long contaId, Long importacaoId, List<Novo> novos) {
         regras.travarContasECategorias(usuarioId);
         regras.exigirLimitesDaImportacao(usuarioId, novos.stream().map(Novo::data).toList());
         Map<Long, CategoriaResumo> doUsuario = categorias.listar(usuarioId).stream()
@@ -68,7 +68,12 @@ public class ImportadosNosLancamentos implements LancamentosImportados {
             return Lancamento.importado(usuarioId, contaId, importacaoId, novo.data(), novo.valor(), novo.descricao(),
                     novo.descricaoBanco(), novo.chave(), novo.categoriaId(), agora);
         }).toList();
-        repositorio.saveAll(lancamentos);
+        List<Lancamento> gravados = repositorio.saveAll(lancamentos);
+        Map<Integer, Long> porLinha = new LinkedHashMap<>();
+        for (int indice = 0; indice < novos.size(); indice++) {
+            porLinha.put(novos.get(indice).linha(), gravados.get(indice).getId());
+        }
+        return porLinha;
     }
 
     /**
@@ -140,7 +145,7 @@ public class ImportadosNosLancamentos implements LancamentosImportados {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public int gravarNaFatura(Long usuarioId, Long cartaoId, YearMonth fatura, Long importacaoId, List<NovaNaFatura> novas) {
+    public GravadasNaFatura gravarNaFatura(Long usuarioId, Long cartaoId, YearMonth fatura, Long importacaoId, List<NovaNaFatura> novas) {
         return faturas.gravar(usuarioId, cartaoId, fatura, importacaoId, novas);
     }
 

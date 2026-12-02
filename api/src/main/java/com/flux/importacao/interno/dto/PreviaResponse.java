@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.flux.importacao.interno.leitura.FormatoCsv;
+import com.flux.recorrencias.RecorrenciasNaImportacao;
 
 /**
  * Resposta de POST /api/importacoes/previa: as linhas do arquivo classificadas, na ordem em que a
@@ -50,11 +51,21 @@ public record PreviaResponse(
      */
     public record Linha(int linha, LocalDate data, String descricao, BigDecimal valor, String situacao, String motivo,
                         boolean marcada, boolean futuro, String erro, Parecido parecido, Sugestao sugestao, Integer parcela,
-                        Integer parcelas, Integer parcelaQueCobre, String descricaoDaCompra, BigDecimal valorNoFlux) {
+                        Integer parcelas, Integer parcelaQueCobre, String descricaoDaCompra, BigDecimal valorNoFlux,
+                        List<RecorrenciasNaImportacao.Candidata> candidatas, Ocorrencia ligacao) {
         public Linha(int linha, LocalDate data, String descricao, BigDecimal valor, String situacao, String motivo, boolean marcada,
                      boolean futuro, String erro, Parecido parecido, Sugestao sugestao) {
-            this(linha, data, descricao, valor, situacao, motivo, marcada, futuro, erro, parecido, sugestao, null, null, null, null, null);
+            this(linha, data, descricao, valor, situacao, motivo, marcada, futuro, erro, parecido, sugestao, null, null, null, null, null,
+                    List.of(), null);
         }
+    }
+
+    /** Fatia 07c: a ocorrência sugerida para a linha, pela chave (a recorrência e o período). */
+    public record Ocorrencia(Long recorrenciaId, LocalDate periodo) {
+    }
+
+    /** Fatia 07c (decisão 37): a recorrência da ocorrência confirmada à mão com que a provável duplicada se parece. */
+    public record Recorrencia(Long recorrenciaId, String descricao, String frequencia, LocalDate periodo) {
     }
 
     /**
@@ -69,7 +80,10 @@ public record PreviaResponse(
      * foi excluído (só no ignorado). A frase da revisão usa essas datas (decisão 17).
      */
     public record Parecido(String descricao, LocalDate data, boolean manual, boolean excluido, Instant criadoEm,
-                           Instant excluidoEm) {
+                           Instant excluidoEm, Recorrencia recorrencia) {
+        public Parecido(String descricao, LocalDate data, boolean manual, boolean excluido, Instant criadoEm, Instant excluidoEm) {
+            this(descricao, data, manual, excluido, criadoEm, excluidoEm, null);
+        }
     }
 
     /** Uma importação de onde vieram linhas já importadas ("Vieram de extrato-outubro.ofx, importado em 04/11/2026"). */

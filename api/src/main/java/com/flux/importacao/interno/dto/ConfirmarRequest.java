@@ -27,6 +27,15 @@ public record ConfirmarRequest(
     }
 
     public record Escolha(@NotNull(message = "Informe a linha.") Integer linha, Long categoriaId,
-                          @Size(max = 255, message = "A descrição pode ter até 255 caracteres.") String descricao) {
+                          @Size(max = 255, message = "A descrição pode ter até 255 caracteres.") String descricao,
+                          @Valid Ocorrencia ocorrencia) {
+        public Escolha(Integer linha, Long categoriaId, String descricao) {
+            this(linha, categoriaId, descricao, null);
+        }
+    }
+
+    /** Fatia 07c (decisão 36): a ocorrência que a revisão ligou à linha, pela chave. */
+    public record Ocorrencia(@NotNull(message = "Informe a recorrência.") Long recorrenciaId,
+                             @NotNull(message = "Informe o período.") java.time.LocalDate periodo) {
     }
 }

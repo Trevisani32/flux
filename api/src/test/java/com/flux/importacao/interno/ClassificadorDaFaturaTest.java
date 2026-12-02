@@ -11,6 +11,7 @@ import com.flux.importacao.interno.Classificador.Motivo;
 import com.flux.importacao.interno.Classificador.Situacao;
 import com.flux.importacao.interno.leitura.ExtratoLido;
 import com.flux.lancamentos.LancamentosImportados.ExistenteNoCartao;
+import com.flux.recorrencias.RecorrenciasNaImportacao;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,6 +118,27 @@ class ClassificadorDaFaturaTest {
     void osCentavosDaDivisaoNaoSeparamAMesmaCompra() {
         assertThat(ClassificadorDaFatura.mesmoValor(new BigDecimal("-33.34"), new BigDecimal("-33.33"), 3)).isTrue();
         assertThat(ClassificadorDaFatura.mesmoValor(new BigDecimal("-33.34"), new BigDecimal("-33.37"), 3)).isFalse();
+    }
+
+    @Test
+    void aCompraConfirmadaAMaoViraProvavelAte3Dias() {
+        ExistenteNoCartao netflix = new ExistenteNoCartao(1L, LocalDate.parse("2026-10-20"), FATURA, new BigDecimal("-55.90"),
+                "Netflix Fictícia", null, 1, 1, null, null, CRIADO, false, 31L);
+        Map<Long, RecorrenciasNaImportacao.ConfirmadaAMao> confirmadas = Map.of(31L, new RecorrenciasNaImportacao.ConfirmadaAMao(31L, 9L,
+                "Netflix Fictícia", "MENSAL", LocalDate.of(2026, 10, 1), false));
+        ClassificadorDaFatura.Classificada perto = ClassificadorDaFatura.classificar(CARTAO, List.of(linha(1, "2026-10-22", "-55.90",
+                "NETFLIX.COM FICT", null)), List.of(netflix), confirmadas, FATURA, HOJE).getFirst();
+        assertThat(List.of(perto.situacao(), perto.marcada(), perto.parecido().id(), perto.confirmada().recorrenciaId()))
+                .containsExactly(Situacao.PROVAVEL, false, 1L, 9L);
+        assertThat(List.of(ClassificadorDaFatura.classificar(CARTAO, List.of(linha(1, "2026-10-24", "-55.90", "NETFLIX.COM FICT", null)),
+                        List.of(netflix), confirmadas, FATURA, HOJE).getFirst().situacao(),
+                ClassificadorDaFatura.classificar(CARTAO, List.of(linha(1, "2026-10-22", "-55.90", "STREAMING Parcela 1/2", null)),
+                        List.of(netflix), confirmadas, FATURA, HOJE).getFirst().situacao(),
+                ClassificadorDaFatura.classificar(CARTAO, List.of(linha(1, "2026-10-22", "55.90", "ESTORNO NETFLIX", null)),
+                        List.of(netflix), confirmadas, FATURA, HOJE).getFirst().situacao(),
+                ClassificadorDaFatura.classificar(CARTAO, List.of(linha(1, "2026-10-22", "-55.90", "NETFLIX.COM FICT", null)),
+                        List.of(netflix), Map.of(), FATURA, HOJE).getFirst().situacao()))
+                .containsExactly(Situacao.NOVA, Situacao.NOVA, Situacao.NOVA, Situacao.NOVA);
     }
 
     private static ExtratoLido.Linha linha(int numero, String data, String valor, String descricao, String identificador) {
