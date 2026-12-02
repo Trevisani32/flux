@@ -129,10 +129,13 @@ abstract class ExportacaoBase extends CartoesBase {
                         + "\"diaDoMes\":12,\"comecaEm\":\"" + hoje + "\",\"terminaEm\":null}"));
         assertThat(api.acao(usuario, "/api/recorrencias/{id}/ocorrencias/{periodo}/pular", assinatura,
                 YearMonth.from(hoje).atDay(1))).hasStatusOk();
+        assertThat(api.put(usuario, "/api/orcamento/limites?mes=" + YearMonth.from(hoje), "{\"limites\":[{\"categoriaId\":" + compras
+                + ",\"limite\":300.00}]}")).hasStatus(204);
+        long orcamento = jdbc.queryForObject("select id from orcamentos where usuario_id = ?", Long.class, usuario.id());
 
         return new DadosDaExportacao(horizonte, poupanca, antiga, mercado, salarioCategoria, compras, viagens, cartaoLua, compraSapataria,
                 estornoTenis, faturaMesPassado, faturaMesAtual, faturaMesSeguinte, parcelaUm, pagamento, transferencia, cafe, somaPromocao,
-                salario, importacao, importadoIgnorado, perfilCsv, regra, assinatura, hoje);
+                salario, importacao, importadoIgnorado, perfilCsv, regra, assinatura, orcamento, hoje);
     }
 
     private static String lancamentoComObservacao(String tipo, String valor, LocalDate data, String descricao, long contaId,
@@ -159,6 +162,6 @@ abstract class ExportacaoBase extends CartoesBase {
                                        long viagens, long cartaoLua, long compraSapataria, long estornoTenis, long faturaMesPassado,
                                        long faturaMesAtual, long faturaMesSeguinte, long parcelaUm, long pagamento, long transferencia,
                                        long cafe, long somaPromocao, long salario, long importacao, long importadoIgnorado, long perfilCsv,
-                                       long regra, long assinatura, LocalDate hoje) {
+                                       long regra, long assinatura, long orcamento, LocalDate hoje) {
     }
 }
