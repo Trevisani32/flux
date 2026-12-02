@@ -1,0 +1,56 @@
+<h2 mat-dialog-title>{{ tituloDosLimites(dados.mes, dados.hoje) }}</h2>
+
+@if (carregando()) {
+  <div mat-dialog-content></div>
+} @else if (limites(); as lista) {
+  <form (ngSubmit)="salvar()">
+    <div mat-dialog-content class="limites__conteudo">
+      @if (erroGeral(); as erro) {
+        <app-alerta tipo="erro" icone="alerta" [titulo]="erro" />
+      }
+      <p>Vazio é sem limite. A principal soma as subcategorias; a subcategoria pode ter limite próprio, dentro da principal.</p>
+      <table class="limites__tabela">
+        <tbody>
+          @for (categoria of lista.categorias; track categoria.id) {
+            <tr [class.limites__sub]="categoria.principalId !== null">
+              <td>{{ categoria.nome }}</td>
+              <td class="limites__dica">
+                {{ dicaDoMesAnterior(lista.mesAnterior, categoria.gastoDoMesAnterior, dados.hoje) }}
+              </td>
+              <td>
+                <label class="flux-visualmente-oculto" [for]="'limite-' + categoria.id">
+                  Limite de {{ categoria.nome }}
+                </label>
+                <div class="limites__campo">
+                  <span>R$</span>
+                  <input
+                    [id]="'limite-' + categoria.id"
+                    inputmode="decimal"
+                    placeholder="sem limite"
+                    [value]="valor(categoria.id)"
+                    [attr.aria-invalid]="erro(categoria.id) !== null"
+                    (input)="atualizarValor(categoria.id, $any($event.target).value)"
+                  />
+                </div>
+                @if (erro(categoria.id); as mensagem) {
+                  <span class="limites__erro">{{ mensagem }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close>Cancelar</button>
+      <button mat-flat-button type="submit" [disabled]="enviando()">Salvar limites</button>
+    </div>
+  </form>
+} @else {
+  <div mat-dialog-content class="limites__conteudo">
+    <app-alerta tipo="erro" icone="alerta" titulo="Não foi possível carregar os limites." />
+  </div>
+  <div mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+  </div>
+}

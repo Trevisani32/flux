@@ -212,6 +212,15 @@ final class CatalogoDaExportacao {
                     inteiro("lancamento_id", "lancamentoId"),
                     inteiro("compra_id", "compraId"),
                     instante("tratada_em", "tratadaEm")),
+                    Set.of("usuario_id")),
+            new Tabela("orcamentos", "orcamentos", List.of(
+                    inteiro("id", "id"),
+                    mes("mes", "mes"),
+                    inteiro("categoria_id", "categoriaId"),
+                    texto("natureza", "natureza"),
+                    dinheiro("limite", "limite"),
+                    instante("criado_em", "criadoEm"),
+                    instante("atualizado_em", "atualizadoEm")),
                     Set.of("usuario_id")));
 
     /** As tabelas que não vão, com o motivo. */

@@ -1,0 +1,699 @@
+app-orcamento .orcamento__subtitulo {
+  margin: 4px 0 0;
+  color: var(--flux-texto-2);
+  font-size: 13px;
+}
+
+app-orcamento .orcamento__mes {
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--flux-borda);
+  border-radius: var(--flux-raio-controle);
+  background: var(--flux-card);
+}
+
+app-orcamento .orcamento__seta {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--flux-texto-2);
+  cursor: pointer;
+}
+
+app-orcamento .orcamento__seta:hover:not(:disabled) {
+  background: var(--flux-card-2);
+  color: var(--flux-texto);
+}
+
+app-orcamento .orcamento__seta:disabled {
+  color: var(--flux-texto-3);
+  cursor: default;
+}
+
+app-orcamento .orcamento__nome-do-mes {
+  min-width: 154px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--flux-texto);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+app-orcamento .orcamento__editar {
+  margin-left: 10px;
+}
+
+app-orcamento .orcamento__resumo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: 0;
+  padding: 0;
+}
+
+app-orcamento .orcamento__resumo > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 22px;
+}
+
+app-orcamento .orcamento__resumo > div + div {
+  border-left: 1px solid var(--flux-borda);
+}
+
+app-orcamento .orcamento__rotulo {
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+app-orcamento .orcamento__numero {
+  color: var(--flux-texto);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+app-orcamento .orcamento__nota,
+app-orcamento .orcamento__nota-da-barra,
+app-orcamento .orcamento__nota-do-card,
+app-orcamento .orcamento__nota-de-fora {
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+app-orcamento .orcamento__barra,
+app-linha-do-limite .orcamento__barra {
+  position: relative;
+  height: 12px;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--flux-borda);
+  border-radius: var(--flux-raio-pilula);
+  background: var(--flux-card-2);
+}
+
+app-orcamento .orcamento__barra-gasto,
+app-linha-do-limite .orcamento__barra-gasto {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--flux-raio-pilula);
+  background: var(--flux-ouro);
+}
+
+app-orcamento .orcamento__barra-previsto,
+app-linha-do-limite .orcamento__barra-previsto {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, rgba(var(--flux-ouro-rgb), 0.6) 0 3px, transparent 3px 7px);
+}
+
+app-orcamento .orcamento__resumo--perto .orcamento__barra-gasto,
+app-linha-do-limite .orcamento__linha--perto .orcamento__barra-gasto {
+  background: var(--flux-cor-conta-laranja);
+}
+
+app-orcamento .orcamento__resumo--perto .orcamento__barra-previsto,
+app-linha-do-limite .orcamento__linha--perto .orcamento__barra-previsto {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--flux-cor-conta-laranja) 65%, transparent) 0 3px,
+    transparent 3px 7px
+  );
+}
+
+app-orcamento .orcamento__resumo--passou .orcamento__barra-gasto,
+app-linha-do-limite .orcamento__linha--passou .orcamento__barra-gasto {
+  background: var(--flux-negativo);
+}
+
+app-orcamento .orcamento__resumo--passou .orcamento__barra-previsto,
+app-linha-do-limite .orcamento__linha--passou .orcamento__barra-previsto {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--flux-negativo) 65%, transparent) 0 3px, transparent 3px 7px);
+}
+
+app-orcamento .orcamento__nota-da-barra {
+  margin-top: 5px;
+}
+
+app-orcamento app-card {
+  position: relative;
+}
+
+app-orcamento .orcamento__nota-do-card {
+  margin: 0;
+}
+
+app-orcamento .orcamento__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  color: var(--flux-texto-2);
+  font-size: 12px;
+  line-height: 16px;
+  list-style: none;
+}
+
+app-orcamento .orcamento__legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+app-orcamento .orcamento__legenda i {
+  width: 14px;
+  height: 10px;
+  display: inline-block;
+  border-radius: 3px;
+}
+
+app-orcamento .orcamento__legenda-gasto {
+  background: var(--flux-ouro);
+}
+
+app-orcamento .orcamento__legenda-previsto {
+  border: 1px solid rgba(var(--flux-ouro-rgb), 0.4);
+  background: repeating-linear-gradient(135deg, rgba(var(--flux-ouro-rgb), 0.7) 0 3px, transparent 3px 6px);
+}
+
+app-orcamento .orcamento__legenda-perto {
+  background: var(--flux-cor-conta-laranja);
+}
+
+app-orcamento .orcamento__legenda-passou {
+  background: var(--flux-negativo);
+}
+
+app-orcamento .orcamento__linhas,
+app-orcamento .orcamento__subcategorias,
+app-orcamento .orcamento__fora {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+app-orcamento .orcamento__linhas > li + li {
+  border-top: 1px solid var(--flux-borda);
+}
+
+app-linha-do-limite {
+  display: block;
+}
+
+app-linha-do-limite .orcamento__linha {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'a n v'
+    '. b b'
+    '. s s';
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+app-linha-do-limite .orcamento__abrir {
+  grid-area: a;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--flux-texto-3);
+  cursor: pointer;
+}
+
+app-linha-do-limite .orcamento__abrir:hover {
+  background: var(--flux-card-2);
+  color: var(--flux-texto);
+}
+
+app-linha-do-limite .orcamento__abrir[aria-expanded='true'] app-icone {
+  transform: rotate(180deg);
+}
+
+app-linha-do-limite .orcamento__linha > :first-child {
+  grid-area: a;
+}
+
+app-linha-do-limite .orcamento__nome {
+  grid-area: n;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+app-linha-do-limite .orcamento__nome-texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+app-linha-do-limite .orcamento__nome--direto .orcamento__nome-texto {
+  font-style: italic;
+}
+
+app-linha-do-limite .orcamento__barra {
+  grid-area: b;
+}
+
+app-linha-do-limite .orcamento__valores {
+  grid-area: v;
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+app-linha-do-limite .orcamento__valores b {
+  display: block;
+  color: var(--flux-texto);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+app-linha-do-limite .orcamento__estado {
+  grid-area: s;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+app-linha-do-limite .orcamento__percentual,
+app-linha-do-limite .orcamento__texto-do-estado {
+  font-weight: 800;
+}
+
+app-linha-do-limite .orcamento__percentual {
+  color: var(--flux-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+app-linha-do-limite .orcamento__linha--perto .orcamento__percentual,
+app-linha-do-limite .orcamento__linha--perto .orcamento__texto-do-estado {
+  color: var(--flux-cor-conta-laranja);
+}
+
+app-linha-do-limite .orcamento__linha--passou .orcamento__percentual,
+app-linha-do-limite .orcamento__linha--passou .orcamento__texto-do-estado {
+  color: var(--flux-negativo);
+}
+
+app-linha-do-limite .orcamento__sem-limite {
+  grid-area: b;
+  color: var(--flux-texto-3);
+  font-size: 12px;
+}
+
+app-linha-do-limite .orcamento__linha--sem-limite .orcamento__valores b {
+  color: var(--flux-texto-2);
+}
+
+app-linha-do-limite .orcamento__subcategorias {
+  margin: -4px 0 6px;
+}
+
+app-linha-do-limite .orcamento__subcategorias[hidden] {
+  display: none;
+}
+
+app-linha-do-limite .orcamento__linha--sub {
+  min-height: 44px;
+  padding: 8px 0;
+}
+
+app-linha-do-limite .orcamento__linha--sub .orcamento__nome {
+  color: var(--flux-texto-2);
+  font-weight: 600;
+}
+
+app-linha-do-limite .orcamento__linha--sub .orcamento__barra {
+  height: 8px;
+}
+
+app-orcamento .orcamento__fora {
+  display: flex;
+  flex-direction: column;
+}
+
+app-orcamento .orcamento__fora li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+
+app-orcamento .orcamento__fora li + li {
+  border-top: 1px solid var(--flux-borda);
+}
+
+app-orcamento .orcamento__fora-nome {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+app-orcamento .orcamento__fora-nome--sem {
+  color: var(--flux-texto-2);
+  font-style: italic;
+}
+
+app-orcamento .orcamento__fora-valor,
+app-orcamento .orcamento__total-de-fora {
+  color: var(--flux-texto);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+app-orcamento .orcamento__nota-de-fora {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--flux-borda);
+}
+
+app-orcamento .orcamento__acoes-do-vazio {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+app-orcamento .orcamento__copiar {
+  gap: 8px;
+}
+
+app-orcamento .orcamento__nota-da-copia {
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+app-orcamento .orcamento__editar-celular {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--flux-ouro-texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+// O Material põe "display: contents" no host do diálogo; com o painel na frente, o recuo vale (como o :host do
+// recorrencia-dialogo).
+.flux-dialogo app-limites-dialogo {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px 26px 22px;
+}
+
+app-limites-dialogo form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+// Os rótulos ocultos dos campos são absolutos: sem o relative, eles escapam da área que rola e o painel rola junto.
+app-limites-dialogo .limites__conteudo {
+  position: relative;
+  display: grid;
+  gap: 14px;
+}
+
+app-limites-dialogo .limites__conteudo > p {
+  margin: 0;
+  color: var(--flux-texto-2);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+app-limites-dialogo .limites__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+app-limites-dialogo .limites__tabela td {
+  padding: 6px 0;
+  border-top: 1px solid var(--flux-borda);
+  vertical-align: middle;
+}
+
+app-limites-dialogo .limites__tabela td:first-child {
+  padding-right: 12px;
+  font-weight: 700;
+}
+
+app-limites-dialogo .limites__sub td:first-child {
+  padding-left: 16px;
+  color: var(--flux-texto-2);
+  font-weight: 600;
+}
+
+app-limites-dialogo .limites__dica {
+  padding: 0 12px !important;
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+app-limites-dialogo .limites__campo {
+  width: 170px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--flux-borda);
+  border-radius: var(--flux-raio-controle);
+  background: var(--flux-card);
+  color: var(--flux-texto-2);
+}
+
+app-limites-dialogo .limites__campo input {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--flux-texto);
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+}
+
+app-limites-dialogo .limites__erro {
+  display: block;
+  margin-top: 4px;
+  color: var(--flux-negativo);
+  font-size: 12px;
+}
+
+app-inicio .inicio-orcamento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--flux-borda);
+  border-radius: 12px;
+  background: var(--flux-card-2);
+  color: var(--flux-texto-2);
+  font-size: 13px;
+}
+
+app-inicio .inicio-orcamento b {
+  color: var(--flux-texto);
+}
+
+// Como no quadro: no desktop o link vai para a direita; no celular, para baixo da barra.
+app-inicio .inicio-orcamento .flux-link {
+  margin-left: auto;
+}
+
+@media (max-width: 959.98px) {
+  app-inicio .inicio-orcamento .flux-link {
+    order: 1;
+    margin-left: 0;
+  }
+}
+
+app-inicio .inicio-orcamento__barra {
+  height: 6px;
+  flex: 1 1 100%;
+  overflow: hidden;
+  border-radius: var(--flux-raio-pilula);
+  background: var(--flux-fundo);
+}
+
+app-inicio .inicio-orcamento__barra span {
+  height: 100%;
+  display: block;
+  border-radius: var(--flux-raio-pilula);
+  background: var(--flux-ouro);
+}
+
+app-inicio .inicio-orcamento--perto .inicio-orcamento__barra span {
+  background: var(--flux-cor-conta-laranja);
+}
+
+app-inicio .inicio-orcamento--passou .inicio-orcamento__barra span {
+  background: var(--flux-negativo);
+}
+
+// A linha em cinco colunas pede uns 680 px de card; abaixo de 1.200 px, ela fica empilhada como no celular.
+@media (min-width: 1200px) {
+  app-linha-do-limite .orcamento__linha {
+    grid-template-columns: 28px minmax(140px, 200px) minmax(0, 1fr) 140px minmax(180px, 250px);
+    grid-template-areas: 'a n b v s';
+    gap: 4px 16px;
+    min-height: 56px;
+    padding: 8px 0;
+  }
+
+  app-linha-do-limite .orcamento__linha--sub {
+    min-height: 44px;
+  }
+
+  app-linha-do-limite .orcamento__linha--sub .orcamento__nome {
+    padding-left: 14px;
+  }
+
+  app-linha-do-limite .orcamento__estado {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 1px;
+  }
+}
+
+// Abaixo de 1.200 px, os valores do resumo mal cabem em quatro colunas: a barra desce para uma fileira própria.
+@media (max-width: 1199.98px) {
+  app-orcamento .orcamento__resumo {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  app-orcamento .orcamento__resumo > div:last-child {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--flux-borda);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 959.98px) {
+  app-orcamento .orcamento__mes {
+    width: 100%;
+    height: 46px;
+    justify-content: space-between;
+  }
+
+  app-orcamento .orcamento__resumo > div {
+    padding: 12px;
+  }
+
+  app-orcamento .orcamento__numero {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  app-orcamento .orcamento__acoes-do-vazio {
+    width: 100%;
+  }
+
+  app-limites-dialogo .limites__tabela,
+  app-limites-dialogo .limites__tabela tbody {
+    display: block;
+  }
+
+  app-limites-dialogo .limites__tabela tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 10px 0;
+    border-top: 1px solid var(--flux-borda);
+  }
+
+  app-limites-dialogo .limites__tabela td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  app-limites-dialogo .limites__sub {
+    padding-left: 16px !important;
+  }
+
+  app-limites-dialogo .limites__sub td:first-child {
+    padding-left: 0;
+  }
+
+  app-limites-dialogo .limites__dica {
+    padding: 0 !important;
+    text-align: left;
+    white-space: normal;
+  }
+
+  app-limites-dialogo .limites__campo {
+    width: 100%;
+  }
+}
+
+// No celular o diálogo ocupa a tela: a lista rola entre o título e os botões, que ficam embaixo.
+@media (max-width: 599.98px) {
+  .flux-dialogo app-limites-dialogo {
+    height: 100%;
+    min-height: 0;
+  }
+
+  app-limites-dialogo form {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  app-limites-dialogo .limites__conteudo {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+}

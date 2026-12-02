@@ -17,6 +17,9 @@ import { ItemDaLista, LancamentosService, ListaDoMes } from '../lancamentos/lanc
 import { AvisoDaProjecao, ProjecaoService } from '../projecao/projecao.service';
 import { FluxoDaOcorrencia } from '../recorrencias/fluxo-da-ocorrencia';
 import { AConfirmar, Ocorrencia, RecorrenciasService } from '../recorrencias/recorrencias.service';
+import { barraDoLimite } from '../orcamento/apresentacao';
+import { DEZEMBRO_VAZIO, NOVEMBRO } from '../orcamento/dados-de-teste';
+import { OrcamentoDoMes, OrcamentoService } from '../orcamento/orcamento.service';
 import { Inicio } from './inicio';
 
 const comContas: ListaDeContas = {
@@ -59,7 +62,8 @@ describe('Inicio', () => {
   function criar(resposta: () => Observable<ListaDeContas>, mes: ListaDoMes = novembro, ultimos: ItemDaLista[] = [padaria],
                  cartoes: () => Observable<ListaDeCartoes> = () => of(comCartao),
                  aConfirmar: () => Observable<AConfirmar> = () => of({ ate: '2026-11-13', recorrencias: 0, ocorrencias: [] }),
-                 aviso: () => Observable<AvisoDaProjecao> = () => of({ contas: [] })) {
+                 aviso: () => Observable<AvisoDaProjecao> = () => of({ contas: [] }),
+                 orcamento: () => Observable<OrcamentoDoMes> = () => of(DEZEMBRO_VAZIO)) {
     const auth = { usuario: signal<Usuario | null>({ id: 1, nome: 'Dev', email: 'dev@flux.local' }) };
     const restaurado = new Subject<void>();
     const mudou = new Subject<void>();
@@ -78,6 +82,7 @@ describe('Inicio', () => {
         { provide: LancamentosService, useValue: lancamentos },
         { provide: RecorrenciasService, useValue: { aConfirmar } },
         { provide: ProjecaoService, useValue: { aviso } },
+        { provide: OrcamentoService, useValue: { doMes: orcamento } },
         { provide: FluxoDaOcorrencia, useValue: { mudou$: mudou.asObservable() } },
         { provide: CategoriasService, useValue: { listar: () => of(categorias) } },
         { provide: MatDialog, useValue: dialogo },
@@ -333,6 +338,31 @@ describe('Inicio', () => {
       'Carteira está no negativo hoje',
       'O menor saldo previsto é −R$\u00a0317,70, hoje. Mais 2 contas podem ficar no negativo.',
     ]);
+  });
+
+  it('a linha do orçamento no card do mês', () => {
+    const { elemento } = criar(
+      () => of(comContas),
+      novembro,
+      [padaria],
+      () => of(comCartao),
+      () => of({ ate: '2026-11-13', recorrencias: 0, ocorrencias: [] }),
+      () => of({ contas: [] }),
+      () => of(NOVEMBRO),
+    );
+    const linha = elemento.querySelector<HTMLElement>('.inicio-orcamento')!;
+    expect(linha.classList.contains('inicio-orcamento--perto')).toBe(true);
+    expect(linha.querySelector('.flux-so-desktop')?.textContent)
+      .toBe('Orçamento: R$\u00a06.918,35 de R$\u00a07.250,00 · 4 perto do limite e 2 acima');
+    expect(linha.querySelector('.flux-so-celular')?.textContent)
+      .toBe('Orçamento: 95,4% de R$\u00a07.250,00 · 2 acima');
+    expect(linha.querySelector<HTMLAnchorElement>('a')?.getAttribute('href')).toBe('/orcamento');
+    expect(linha.querySelector<HTMLElement>('.inicio-orcamento__barra span')?.style.width)
+      .toBe(`${barraDoLimite(6918.35, 0, 7250).gasto}%`);
+
+    TestBed.resetTestingModule();
+    const vazio = criar(() => of(comContas));
+    expect(vazio.elemento.querySelector('.inicio-orcamento')).toBeNull();
   });
 
   it('sem conta negativa ou com erro, não há aviso', () => {

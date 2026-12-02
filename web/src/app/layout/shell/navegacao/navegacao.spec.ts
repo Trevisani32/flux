@@ -6,8 +6,8 @@ import { ICONES } from '../../../shared/icone/icones';
 import { Navegacao } from './navegacao';
 
 describe('Navegacao', () => {
-  it('tem os grupos Visão geral (Início, Lançamentos, Relatórios, Importação, Contas, Cartões), Planejamento (Projeção e Recorrências) '
-    + 'e Organização (Categorias e Regras)', () => {
+  it('tem os grupos Visão geral (Início, Lançamentos, Relatórios, Importação, Contas, Cartões), '
+    + 'Planejamento (Projeção, Orçamento e Recorrências) e Organização (Categorias e Regras)', () => {
     TestBed.configureTestingModule({ imports: [Navegacao], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(Navegacao);
     fixture.detectChanges();
@@ -30,6 +30,7 @@ describe('Navegacao', () => {
       ['Contas', '/contas'],
       ['Cartões', '/cartoes'],
       ['Projeção', '/projecao'],
+      ['Orçamento', '/orcamento'],
       ['Recorrências', '/recorrencias'],
       ['Categorias', '/categorias'],
       ['Regras', '/regras'],
@@ -43,6 +44,7 @@ describe('Navegacao', () => {
       [...ICONES.contas],
       [...ICONES.cartao],
       [...ICONES.projecao],
+      [...ICONES.orcamento],
       [...ICONES.repetir],
       [...ICONES.etiqueta],
       [...ICONES.regra],

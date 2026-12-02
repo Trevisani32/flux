@@ -9,6 +9,7 @@
  * {@link com.flux.lancamentos.LancamentosParaRegras}, usada pelas regras de categorização (ADR 0015), e, desde a Fatia 07a,
  * a {@link com.flux.lancamentos.LancamentosDasRecorrencias}, usada pelas recorrências, que implementam o
  * {@link com.flux.lancamentos.PrevistosNaLista} (ADR 0022), e, desde a Fatia 07b, a
- * {@link com.flux.lancamentos.LancamentosDaProjecao}, usada pela projeção (ADR 0023).
+ * {@link com.flux.lancamentos.LancamentosDaProjecao}, usada pela projeção (ADR 0023), e, desde a Fatia 07d, a
+ * {@link com.flux.lancamentos.LancamentosDoOrcamento}, usada pelo orçamento (ADR 0025).
  */
 package com.flux.lancamentos;

@@ -53,8 +53,9 @@ class ExportacaoIT extends ExportacaoBase {
         assertThat(arquivo.get("regras").size()).isEqualTo(contar("regras_categorizacao", usuario));
         assertThat(arquivo.get("recorrencias").size()).isEqualTo(contar("recorrencias", usuario));
         assertThat(arquivo.get("ocorrenciasTratadas").size()).isEqualTo(contar("ocorrencias_tratadas", usuario));
+        assertThat(arquivo.get("orcamentos").size()).isEqualTo(contar("orcamentos", usuario));
         for (String lista : List.of("contas", "categorias", "cartoes", "faturas", "compras", "lancamentos", "transferencias",
-                "importacoes", "perfisCsv", "regras", "recorrencias", "ocorrenciasTratadas")) {
+                "importacoes", "perfisCsv", "regras", "recorrencias", "ocorrenciasTratadas", "orcamentos")) {
             assertThat(ids(arquivo.get(lista))).isSorted();
         }
 
@@ -102,6 +103,11 @@ class ExportacaoIT extends ExportacaoBase {
         assertThat(pulada.get("situacao").asString()).isEqualTo("PULADA");
         assertThat(pulada.get("periodo").asString()).isEqualTo(YearMonth.from(dados.hoje()).atDay(1).toString());
         assertThat(pulada.get("lancamentoId").isNull()).isTrue();
+        JsonNode limite = porId(arquivo.get("orcamentos"), dados.orcamento());
+        assertThat(limite.get("mes").asString()).isEqualTo(YearMonth.from(dados.hoje()).toString());
+        assertThat(limite.get("categoriaId").asLong()).isEqualTo(dados.compras());
+        assertThat(limite.get("natureza").asString()).isEqualTo("DESPESA");
+        assertThat(limite.get("limite").asString()).isEqualTo("300.00");
 
         String texto = ApiDeTeste.texto(resposta);
         String senhaHash = jdbc.queryForObject("select senha_hash from usuarios where id = ?", String.class, usuario.id());

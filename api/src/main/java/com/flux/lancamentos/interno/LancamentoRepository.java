@@ -193,6 +193,17 @@ public interface LancamentoRepository extends JpaRepository<Lancamento, Long> {
             + "from Lancamento l where l.usuarioId = :usuarioId and l.faturaId is not null group by l.faturaId")
     List<TotalDaFatura> totaisDasFaturas(@Param("usuarioId") Long usuarioId);
 
+    /** Fatia 07d: as despesas do mês por categoria, com a soma com sinal, com a regra de Relatórios (ADR 0020). */
+    @Query("select new com.flux.lancamentos.interno.GastoDaCategoria(l.categoriaId, sum(l.valor)) from Lancamento l "
+            + "where l.usuarioId = :usuarioId and l.tipo = :tipo and l.ignoradoEm is null and l.data between :inicio and :fim "
+            + "group by l.categoriaId")
+    List<GastoDaCategoria> despesasPorCategoria(@Param("usuarioId") Long usuarioId, @Param("tipo") TipoLancamento tipo,
+                                                @Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim);
+
+    /** Fatia 07d: o lançamento mais antigo do usuário, sem os ignorados (o primeiro dado de Relatórios). */
+    @Query("select min(l.data) from Lancamento l where l.usuarioId = :usuarioId and l.ignoradoEm is null")
+    Optional<LocalDate> primeiraDataDoUsuario(@Param("usuarioId") Long usuarioId);
+
     /** Fatia 05a: as faturas de um cartão somadas. */
     @Query("select new com.flux.lancamentos.interno.TotalDaFatura(l.faturaId, count(l), sum(l.valor), "
             + "sum(case when l.valor < 0 then 1L else 0L end), sum(case when l.valor > 0 then l.valor end)) "

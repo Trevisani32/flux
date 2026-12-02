@@ -243,7 +243,7 @@ O que isso exige do produto:
   categorização de uma categoria arquivada ficam pausadas até ela ser reativada. As
   recorrências de uma categoria arquivada ficam pausadas até ela ser reativada (módulo 10).
 - **Excluir:** só se a categoria não tiver lançamentos, regras, recorrências nem orçamentos.
-  Excluir a principal exclui as subcategorias junto. Com lançamentos, regras ou recorrências,
+  Excluir a principal exclui as subcategorias junto. Com lançamentos, regras, recorrências ou limites de orçamento,
   o sistema diz quantos são e oferece arquivar.
 - As categorias não têm ícone nem cor. Aparecem em ordem alfabética, e cada usuário
   pode ter até 200, contando as arquivadas.
@@ -716,12 +716,20 @@ Ver [ADR 0022](decisoes/0022-recorrencias-calculadas.md).
 - Para valores variáveis, como conta de luz, o previsto é uma estimativa e a confirmação usa o
   valor real. Desde a 07c, a revisão da importação liga a linha compatível à ocorrência e a confirma (módulo 6).
 
-### 11. Orçamento — Fatia 07
+### 11. Orçamento — Fatia 07d
 
-- Limite mensal por categoria de despesa. A categoria mãe soma as subcategorias.
-- Progresso = gasto efetivado no mês ÷ limite. A interface alerta em 80% e em 100%.
-- Há a opção "copiar orçamento do mês anterior".
-- No MVP, o que sobra num mês não passa para o seguinte.
+Ver [ADR 0025](decisoes/0025-orcamento.md).
+
+- Limite mensal por categoria de despesa, na principal ou, se a pessoa quiser, também na subcategoria. A principal soma
+  as subcategorias e o lançado direto nela; o total orçado não conta duas vezes a subcategoria cuja principal tem limite.
+- O gasto é o de Relatórios: as despesas do mês, com a parcela no mês do vencimento e os lançamentos de data futura do
+  mês. O previsto das recorrências do mês aparece à parte, listrado na barra, e o do cartão conta no mês da fatura.
+- Progresso = gasto ÷ limite, com 1 casa; a cor segue o percentual mostrado (laranja de 80% em diante, vermelho de 100%
+  em diante) e o texto diz "Perto do limite", "No limite" (100,0% sem passar) ou "Passou R$ x" (passou dele). Embaixo,
+  "Fora do orçamento" mostra o gasto sem limite.
+- Um mês por vez, do primeiro com dados ou com orçamento até 12 meses à frente; o atual e os futuros se editam, os
+  passados só se leem. O mês sem orçamento oferece copiar o do mês anterior com orçamento, sem as categorias arquivadas.
+- O Início mostra a linha do orçamento no card do mês. No MVP, o que sobra num mês não passa para o seguinte.
 
 ### 12. Projeção de saldo — Fatia 07b
 
@@ -790,6 +798,6 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 | 06b | Exportação dos dados (LGPD): JSON completo e CSV dos lançamentos, com a senha | Concluída |
 | 07a | Recorrências: cadastro, previstos, confirmar, "Já lancei", pular, os previstos em Lançamentos e o card "A confirmar" | Concluída |
 | 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Concluída |
-| 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Implementada, aguardando publicação |
-| 07d | Orçamento | — |
+| 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Concluída |
+| 07d | Orçamento: limites por categoria e subcategoria, gasto igual a Relatórios, previsto à parte, copiar do mês anterior e a linha no Início | Implementada, aguardando publicação |
 | 08 | Deploy, demo pública e README completo | — |

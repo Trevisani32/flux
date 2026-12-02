@@ -132,6 +132,7 @@ type ItemDoMenu =
   | 'Contas'
   | 'Cartões'
   | 'Projeção'
+  | 'Orçamento'
   | 'Recorrências'
   | 'Categorias'
   | 'Regras';

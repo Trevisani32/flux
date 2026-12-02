@@ -20,6 +20,7 @@
 @use 'styles/relatorios';
 @use 'styles/recorrencias';
 @use 'styles/projecao';
+@use 'styles/orcamento';
 
 html {
   @include mat.theme(

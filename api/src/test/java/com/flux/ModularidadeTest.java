@@ -66,6 +66,12 @@ class ModularidadeTest {
                 "exportacao", "recorrencias")) {
             assertThat(dependenciasDiretas(modulo)).doesNotContain("projecao");
         }
+        assertThat(dependenciasDiretas("orcamento")).containsExactlyInAnyOrder("compartilhado", "categorias", "lancamentos",
+                "recorrencias");
+        for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "importacao", "acesso", "relatorios",
+                "exportacao", "recorrencias", "projecao")) {
+            assertThat(dependenciasDiretas(modulo)).doesNotContain("orcamento");
+        }
     }
 
     private Set<String> dependenciasDiretas(String modulo) {

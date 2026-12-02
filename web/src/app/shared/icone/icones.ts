@@ -96,6 +96,12 @@ export const ICONES = {
   encerrar: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', 'M9.5 9.5h5v5h-5z'],
   // Fatia 07b (projeção): o menu.
   projecao: ['M3 20h18', 'm3 15 4.5-4.5 4 3', 'm14 11.5 1.5-1.5', 'm17.5 8 1.5-1.5', 'm20.6 4.9.4-.4'],
+  // Fatia 07d (orçamento): o menu e "Copiar de".
+  orcamento: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', 'M12 3v9l6.4 6.4'],
+  copiar: [
+    'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z',
+    'M16 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3',
+  ],
 } as const satisfies Record<string, readonly string[]>;
 
 export type NomeIcone = keyof typeof ICONES;

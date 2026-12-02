@@ -17,7 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class IsolamentoDaExportacaoIT extends ExportacaoBase {
 
     private static final List<String> TABELAS = List.of("contas", "categorias", "cartoes", "faturas", "compras", "lancamentos",
-            "transferencias", "importacoes", "perfis_csv", "regras_categorizacao", "recorrencias", "ocorrencias_tratadas");
+            "transferencias", "importacoes", "perfis_csv", "regras_categorizacao", "recorrencias", "ocorrencias_tratadas",
+            "orcamentos");
 
     @Test
     void oUsuarioBNuncaRecebeDadoDoA() {
