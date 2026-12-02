@@ -1,0 +1,64 @@
+@let item = linha();
+@let limite = item.limite;
+<div
+  class="orcamento__linha"
+  [class.orcamento__linha--sub]="sub()"
+  [class.orcamento__linha--perto]="item.nivel === 'PERTO'"
+  [class.orcamento__linha--passou]="item.nivel === 'PASSOU'"
+  [class.orcamento__linha--sem-limite]="limite === null"
+>
+  @if (item.subcategorias.length > 0) {
+    <button
+      type="button"
+      class="orcamento__abrir"
+      [attr.aria-controls]="'orcamento-sub-' + item.id"
+      [attr.aria-expanded]="aberta()"
+      [attr.aria-label]="'Subcategorias de ' + item.nome"
+      (click)="alternar()"
+    >
+      <app-icone nome="baixo" [tamanho]="16" />
+    </button>
+  } @else {
+    <span></span>
+  }
+  <span class="orcamento__nome" [class.orcamento__nome--direto]="item.direto">
+    <span class="orcamento__nome-texto">{{ nomeDaLinha(item) }}</span>
+    @if (item.arquivada) {
+      <span class="flux-pilula">Arquivada</span>
+    }
+  </span>
+  @if (limite !== null) {
+    @let barra = barraDoLimite(item.gasto, item.previsto, limite);
+    <span class="orcamento__barra" aria-hidden="true">
+      <span class="orcamento__barra-gasto" [style.width.%]="barra.gasto"></span>
+      @if (barra.previsto > 0) {
+        <span
+          class="orcamento__barra-previsto"
+          [style.left.%]="barra.gasto"
+          [style.width.%]="barra.previsto"
+        ></span>
+      }
+    </span>
+    <span class="orcamento__valores"><b>{{ item.gasto | moeda }}</b> de {{ limite | moeda }}</span>
+    <span class="orcamento__estado">
+      <span class="orcamento__percentual">{{ textoDoPercentual(item.percentual!) }}</span>
+      <span class="orcamento__texto-do-estado">{{ estadoDoLimite(item, passado()) }}</span>
+      @if (previstoDoLimite(item.previsto, item.passaComPrevisto); as previsto) {
+        <span class="orcamento__previsto">{{ previsto }}</span>
+      }
+    </span>
+  } @else {
+    <span class="orcamento__sem-limite">{{ semLimiteProprio(item.previsto) }}</span>
+    <span class="orcamento__valores"><b>{{ item.gasto | moeda }}</b></span>
+    <span></span>
+  }
+</div>
+@if (item.subcategorias.length > 0) {
+  <ul class="orcamento__subcategorias" [id]="'orcamento-sub-' + item.id" [hidden]="!aberta()">
+    @for (subcategoria of item.subcategorias; track subcategoria.id + subcategoria.nome) {
+      <li>
+        <app-linha-do-limite [linha]="subcategoria" [sub]="true" [passado]="passado()" />
+      </li>
+    }
+  </ul>
+}

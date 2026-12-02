@@ -58,6 +58,23 @@
               <div><span class="inicio-mes__rotulo">Entradas · {{ mes.totais.quantidadeEntradas }}</span><app-valor [valor]="mes.totais.entradas" /></div>
               <div><span class="inicio-mes__rotulo">Saídas · {{ mes.totais.quantidadeSaidas }}</span><app-valor [valor]="mes.totais.saidas" /></div>
             </div>
+            @if (orcamento(); as resumo) {
+              @let desktop = linhaDoInicio(resumo, false);
+              @let celular = linhaDoInicio(resumo, true);
+              @let barra = barraDoLimite(resumo.gasto, 0, resumo.orcado);
+              <div
+                class="inicio-orcamento"
+                [class.inicio-orcamento--perto]="resumo.nivel === 'PERTO'"
+                [class.inicio-orcamento--passou]="resumo.nivel === 'PASSOU'"
+              >
+                <span class="flux-so-desktop">Orçamento: <b>{{ desktop.destaque }}</b>{{ desktop.resto }}</span>
+                <span class="flux-so-celular">Orçamento: <b>{{ celular.destaque }}</b>{{ celular.resto }}</span>
+                <a class="flux-link" routerLink="/orcamento">Ver orçamento</a>
+                <span class="inicio-orcamento__barra" aria-hidden="true">
+                  <span [style.width.%]="barra.gasto"></span>
+                </span>
+              </div>
+            }
           </app-card>
         }
         @if (ultimos(); as itens) {

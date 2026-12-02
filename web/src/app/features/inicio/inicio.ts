@@ -33,6 +33,8 @@ import { maisAte, notaDoAConfirmar } from '../recorrencias/frases';
 import { FluxoDaOcorrencia } from '../recorrencias/fluxo-da-ocorrencia';
 import { LinhaDaOcorrencia } from '../recorrencias/linha-da-ocorrencia/linha-da-ocorrencia';
 import { AConfirmar, RecorrenciasService } from '../recorrencias/recorrencias.service';
+import { barraDoLimite, linhaDoInicio } from '../orcamento/apresentacao';
+import { OrcamentoService, ResumoDoOrcamento } from '../orcamento/orcamento.service';
 import { metaDaProximaFatura, proximasFaturas, tituloDaProximaFatura } from './proximas-faturas';
 
 /**
@@ -64,6 +66,7 @@ export class Inicio {
   private readonly lancamentosService = inject(LancamentosService);
   private readonly recorrenciasService = inject(RecorrenciasService);
   private readonly projecaoService = inject(ProjecaoService);
+  private readonly orcamentoService = inject(OrcamentoService);
   private readonly fluxoDaOcorrencia = inject(FluxoDaOcorrencia);
   private readonly dialogo = inject(MatDialog);
   private readonly agora = inject(AGORA)();
@@ -87,6 +90,7 @@ export class Inicio {
   readonly aConfirmar = signal<AConfirmar | null>(null);
   /** Sem resposta ou erro, o aviso não aparece e o Início continua disponível. */
   readonly avisoDaProjecao = signal<AvisoDaProjecao | null>(null);
+  readonly orcamento = signal<ResumoDoOrcamento | null>(null);
   readonly falhaAoCarregar = signal(false);
   private readonly categorias = signal<ListaDeCategorias | null>(null);
   readonly temInvestimento = computed(() => this.contas()?.ativas.some((conta) => conta.tipo === 'INVESTIMENTO') ?? false);
@@ -101,6 +105,8 @@ export class Inicio {
   readonly maisAte = maisAte;
   readonly tituloDoAviso = tituloDoAviso;
   readonly textoDoAviso = textoDoAviso;
+  readonly barraDoLimite = barraDoLimite;
+  readonly linhaDoInicio = linhaDoInicio;
   constructor() {
     this.carregar();
     // O "Desfazer" de um importado excluído volta depois que o diálogo fechou (Fatia 04a).
@@ -108,6 +114,7 @@ export class Inicio {
     this.fluxoDaOcorrencia.mudou$.pipe(takeUntilDestroyed()).subscribe(() => {
       this.carregarAConfirmar();
       this.carregarAvisoDaProjecao();
+      this.carregarOrcamento();
     });
     inject(CategoriasService).listar().subscribe({
       next: (categorias) => this.categorias.set(categorias),
@@ -183,6 +190,7 @@ export class Inicio {
     });
     this.carregarAConfirmar();
     this.carregarAvisoDaProjecao();
+    this.carregarOrcamento();
   }
 
   private carregarAConfirmar(): void {
@@ -196,6 +204,13 @@ export class Inicio {
     this.projecaoService.aviso().subscribe({
       next: (aviso) => this.avisoDaProjecao.set(aviso),
       error: () => this.avisoDaProjecao.set(null),
+    });
+  }
+
+  private carregarOrcamento(): void {
+    this.orcamentoService.doMes(null).subscribe({
+      next: (orcamento) => this.orcamento.set(orcamento.resumo),
+      error: () => this.orcamento.set(null),
     });
   }
 }

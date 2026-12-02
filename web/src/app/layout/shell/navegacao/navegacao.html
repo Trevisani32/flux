@@ -36,6 +36,18 @@
       </a>
     </li>
     <li>
+      <a
+        class="navegacao__link"
+        routerLink="/orcamento"
+        routerLinkActive="navegacao__link--ativo"
+        ariaCurrentWhenActive="page"
+        (click)="navegou.emit()"
+      >
+        <app-icone nome="orcamento" />
+        Orçamento
+      </a>
+    </li>
+    <li>
       <a class="navegacao__link"
          routerLink="/recorrencias"
          routerLinkActive="navegacao__link--ativo"

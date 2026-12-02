@@ -73,6 +73,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/projecao/projecao').then((m) => m.ProjecaoPagina),
       },
       {
+        path: 'orcamento', title: 'Orçamento | Flux',
+        loadComponent: () => import('./features/orcamento/orcamento').then((m) => m.OrcamentoPagina),
+      },
+      {
         path: 'recorrencias', title: 'Recorrências | Flux',
         loadComponent: () => import('./features/recorrencias/recorrencias').then((m) => m.Recorrencias),
       },

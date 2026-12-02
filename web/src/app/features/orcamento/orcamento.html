@@ -1,0 +1,159 @@
+<app-cabecalho-pagina titulo="Orçamento">
+  <p complemento class="orcamento__subtitulo">Limites de gasto por categoria, mês a mês.</p>
+  @if (orcamento() !== null || falha()) {
+    <div class="orcamento__mes" role="group" aria-label="Mês">
+      <button
+        type="button"
+        class="orcamento__seta"
+        aria-label="Mês anterior"
+        [disabled]="orcamento() !== null && mesDoSeletor() === orcamento()!.primeiroMes"
+        (click)="mudarMes(-1)"
+      >
+        <app-icone nome="anterior" />
+      </button>
+      <span class="orcamento__nome-do-mes" aria-live="polite">
+        <app-icone nome="calendario" [tamanho]="16" />{{ nomeDoMes(mesDoSeletor()) }}
+      </span>
+      <button
+        type="button"
+        class="orcamento__seta"
+        aria-label="Próximo mês"
+        [disabled]="orcamento() !== null && mesDoSeletor() === orcamento()!.ultimoMes"
+        (click)="mudarMes(1)"
+      >
+        <app-icone nome="proximo" />
+      </button>
+    </div>
+    @if (orcamento()?.editavel && orcamento()?.resumo !== null) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="orcamento__editar flux-so-desktop"
+        (click)="editar()"
+      >
+        <app-icone nome="editar" [tamanho]="17" />
+        Editar limites
+      </button>
+    }
+  }
+</app-cabecalho-pagina>
+
+<div class="flux-conteudo">
+  @if (falha()) {
+    <app-alerta tipo="erro" icone="alerta" titulo="Não foi possível carregar o orçamento.">
+      <span class="flux-alerta__acoes">
+        <button mat-stroked-button type="button" (click)="tentarDeNovo()">Tentar de novo</button>
+      </span>
+    </app-alerta>
+  } @else if (orcamento(); as r) {
+    @if (!r.editavel) {
+      <app-alerta tipo="info" icone="info" [titulo]="avisoDoMesPassado(r.mes, hoje)" />
+    }
+    @if (r.resumo === null) {
+      @let vazio = vazioDoMes(r.mes, r.editavel, r.copia, hoje);
+      <app-estado-vazio icone="orcamento" [titulo]="vazio.titulo" [texto]="vazio.texto ?? undefined">
+        @if (r.editavel) {
+          <div class="orcamento__acoes-do-vazio">
+            @if (r.copia; as copia) {
+              @let texto = textoDaCopia(copia, hoje);
+              <button mat-flat-button type="button" class="orcamento__copiar" (click)="copiar()">
+                <app-icone nome="copiar" [tamanho]="18" />
+                <span class="flux-so-desktop">{{ texto.completo }}</span>
+                <span class="flux-so-celular">{{ texto.curto }}</span>
+              </button>
+              <span class="orcamento__nota-da-copia flux-so-celular">{{ texto.nota }}</span>
+            }
+            <button mat-stroked-button type="button" (click)="editar()">Definir limites</button>
+          </div>
+        }
+      </app-estado-vazio>
+    } @else {
+      @let resumo = r.resumo;
+      @let saldo = saldoDoResumo(resumo, !r.editavel);
+      @let barra = barraDoLimite(resumo.gasto, resumo.previsto, resumo.orcado);
+      <section
+        class="flux-card orcamento__resumo"
+        [class.orcamento__resumo--perto]="resumo.nivel === 'PERTO'"
+        [class.orcamento__resumo--passou]="resumo.nivel === 'PASSOU'"
+        [attr.aria-label]="'Resumo do orçamento de ' + mesNaFrase(r.mes, hoje)"
+      >
+        <div>
+          <span class="orcamento__rotulo">Orçado</span>
+          <b class="orcamento__numero">{{ resumo.orcado | moeda }}</b>
+          <span class="orcamento__nota flux-so-desktop">{{ quantidadeDeLimites(resumo.limites) }}</span>
+        </div>
+        <div>
+          <span class="orcamento__rotulo">Gasto</span>
+          <b class="orcamento__numero">{{ resumo.gasto | moeda }}</b>
+          <span class="orcamento__nota flux-so-desktop">nas categorias orçadas</span>
+        </div>
+        <div>
+          <span class="orcamento__rotulo">{{ saldo.rotulo }}</span>
+          <b class="orcamento__numero">{{ saldo.valor | moeda }}</b>
+          <span class="orcamento__nota flux-so-desktop">{{ saldo.nota }}</span>
+        </div>
+        <div>
+          <span class="orcamento__barra" aria-hidden="true">
+            <span class="orcamento__barra-gasto" [style.width.%]="barra.gasto"></span>
+            @if (barra.previsto > 0) {
+              <span
+                class="orcamento__barra-previsto"
+                [style.left.%]="barra.gasto"
+                [style.width.%]="barra.previsto"
+              ></span>
+            }
+          </span>
+          @if (notaDoResumo(resumo, false); as nota) {
+            <span class="orcamento__nota-da-barra flux-so-desktop">{{ nota }}</span>
+          }
+          @if (notaDoResumo(resumo, true); as nota) {
+            <span class="orcamento__nota-da-barra flux-so-celular">{{ nota }}</span>
+          }
+        </div>
+      </section>
+
+      <app-card titulo="Por categoria">
+        @if (r.editavel) {
+          <button acao type="button" class="orcamento__editar-celular flux-so-celular" (click)="editar()">
+            Editar limites
+          </button>
+        }
+        <p class="orcamento__nota-do-card flux-so-desktop">Gasto do mês, igual a Relatórios, contra o limite</p>
+        <ul class="orcamento__legenda flux-so-desktop">
+          <li><i class="orcamento__legenda-gasto"></i>Gasto</li>
+          <li><i class="orcamento__legenda-previsto"></i>Previsto</li>
+          <li><i class="orcamento__legenda-perto"></i>80% ou mais</li>
+          <li><i class="orcamento__legenda-passou"></i>100% ou mais</li>
+        </ul>
+        <ul class="orcamento__linhas">
+          @for (linha of r.categorias; track linha.id + linha.nome) {
+            <li><app-linha-do-limite [linha]="linha" [passado]="!r.editavel" /></li>
+          }
+        </ul>
+      </app-card>
+
+      @if (r.fora.categorias.length > 0) {
+        <app-card titulo="Fora do orçamento">
+          <span acao class="orcamento__total-de-fora">{{ r.fora.total | moeda }}</span>
+          <p class="orcamento__nota-do-card flux-so-desktop">Gasto em categorias sem limite</p>
+          <ul class="orcamento__fora">
+            @for (categoria of r.fora.categorias; track categoria.id + categoria.nome) {
+              <li>
+                <span class="orcamento__fora-nome" [class.orcamento__fora-nome--sem]="categoria.id === null">
+                  {{ categoria.nome }}
+                  @if (categoria.arquivada) {
+                    <span class="flux-pilula">Arquivada</span>
+                  }
+                </span>
+                <span class="orcamento__fora-valor">{{ categoria.valor | moeda }}</span>
+              </li>
+            }
+          </ul>
+          <p class="orcamento__nota-de-fora flux-so-desktop">
+            {{ notaDeFora(r.despesasDoMes, r.mes, hoje) }}
+          </p>
+        </app-card>
+      }
+    }
+  }
+</div>
