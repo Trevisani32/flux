@@ -128,6 +128,13 @@
             @if (frases()?.texto; as texto) {
               <p class="importacao__texto-pronto">{{ texto }}</p>
             }
+            @if (previstos(); as previstos) {
+              <p class="flux-faixa-previstos importacao__previstos" role="note">
+                <app-icone nome="repetir" [tamanho]="18" />
+                <span><b>{{ previstos.titulo }}</b> {{ previstos.lista }}</span>
+              </p>
+              <p class="importacao__texto-pronto importacao__nota-dos-previstos">{{ previstos.nota }}</p>
+            }
             @if ((atual.cartaoId ?? null) !== null && (atual.fatura ?? null) !== null) {
               <div class="importacao__acoes-pronto">
                 <button mat-stroked-button type="button" (click)="recomecar()">Importar outro arquivo</button>

@@ -25,7 +25,14 @@
 }
 
 <section class="flux-card revisao__faixa" [class.revisao__faixa--com-regras]="porRegras() > 0" aria-label="Resumo do arquivo">
-  <div><span class="revisao__numero">{{ contagens().paraImportar }}</span><span class="revisao__rotulo">Para importar</span><span class="revisao__nota">{{ notaParaImportar() }}</span></div>
+  <div>
+    <span class="revisao__numero">{{ contagens().paraImportar }}</span>
+    <span class="revisao__rotulo">Para importar</span>
+    <span class="revisao__nota">{{ notaParaImportar() }}</span>
+    @if (textoDasLigadas(); as ligadas) {
+      <span class="revisao__nota revisao__nota--ligadas">{{ ligadas }}</span>
+    }
+  </div>
   @if (porRegras() > 0) {
     <div class="revisao__faixa-regras"><span class="revisao__numero">{{ porRegras() }}</span><span class="revisao__rotulo"><span class="flux-so-desktop">Categorizadas por regras</span><span class="flux-so-celular">Por regras</span></span><span class="revisao__nota">mude no botão da categoria</span></div>
   }
@@ -79,7 +86,7 @@
               <span class="revisao__data flux-so-desktop">{{ dataDaLinha(item.linha) }}</span>
               <span class="revisao__descricao">
                 <b>{{ descricaoDaLinha(item.linha) }}</b>
-                @if (item.linha.sugestao?.descricao) {
+                @if (ocorrenciaDaLinha(item.linha) !== null || item.linha.sugestao?.descricao) {
                   <span class="revisao__banco">No extrato: {{ item.linha.descricao }}</span>
                 }
                 <span class="revisao__meta">
@@ -93,7 +100,16 @@
                   @if (item.linha.situacao === 'NOVA' && textoDaFatura(item.linha); as texto) {
                     <span class="flux-so-desktop">{{ texto.longo }}</span><span class="flux-so-celular">{{ texto.curto }}</span>
                   }
-                  @if (porRegra(item.linha) && item.linha.sugestao; as sugestao) {
+                  @if (porRecorrencia(item.linha)) {
+                    <span class="revisao__por-recorrencia">pela recorrência</span>
+                    @if (item.linha.sugestao; as sugestao) {
+                      @if (nomeDaCategoriaDaRegra(item.linha); as categoria) {
+                        <span
+                          class="revisao__regra-que-daria flux-so-desktop"
+                        >· a {{ sugestao.posicao }}ª regra daria {{ categoria }}</span>
+                      }
+                    }
+                  } @else if (porRegra(item.linha) && item.linha.sugestao; as sugestao) {
                     <span class="revisao__por">pela {{ sugestao.posicao }}ª regra</span>
                     <span class="revisao__condicao-regra flux-so-desktop">{{ condicaoDaRegra(item.linha) }}</span>
                   }
@@ -102,7 +118,9 @@
                     <span>Agendado no banco: marque se quiser lançar.</span>
                   }
                   @if (item.linha.situacao === 'PROVAVEL' && item.linha.parecido; as parecido) {
-                    @if (naFatura()) {
+                    @if (fraseDaConfirmacaoAMao(parecido, hoje()); as confirmacao) {
+                      <span>{{ confirmacao }}</span>
+                    } @else if (naFatura()) {
                       @let frase = fraseDoParecidoNaFatura(item.linha, parecido);
                       <span class="flux-so-desktop">{{ frase.longo }}</span><span class="flux-so-celular">{{ frase.curto }}</span>
                     } @else {
@@ -110,8 +128,47 @@
                     }
                   }
                 </span>
+                @if ((item.linha.candidatas ?? []).length > 0) {
+                  <span class="revisao__ligacao">
+                    <app-icone nome="ligar" [tamanho]="14" />
+                    <label [for]="'revisao-ligar-' + item.linha.linha">Ligar a</label>
+                    <select
+                      [id]="'revisao-ligar-' + item.linha.linha"
+                      [value]="ocorrenciaDaLinha(item.linha) === null ? '' : chaveDaOcorrencia(ocorrenciaDaLinha(item.linha)!)"
+                      [disabled]="!marcada(item.linha)"
+                      [attr.aria-label]="'Ligar ' + item.linha.descricao + ' de ' + dataDaLinha(item.linha) + ' a'"
+                      (change)="ligar(item.linha, $any($event.target).value)"
+                    >
+                      @for (candidata of item.linha.candidatas ?? []; track chaveDaOcorrencia(candidata)) {
+                        <option
+                          [value]="chaveDaOcorrencia(candidata)"
+                          [disabled]="candidataTomada(item.linha, chaveDaOcorrencia(candidata))"
+                        >
+                          {{ textoDaCandidata(candidata, hoje()) }}
+                        </option>
+                      }
+                      <option value="">Não ligar</option>
+                    </select>
+                  </span>
+                }
               </span>
-              <button type="button" class="revisao__categoria" [class.revisao__categoria--sem]="nomeDaCategoria(item.linha) === null" [class.revisao__categoria--regra]="porRegra(item.linha)" (click)="escolherCategoria(item.linha)" [attr.aria-label]="rotuloDaCategoria(item.linha)">@if (porRegra(item.linha)) {<app-icone class="revisao__icone-regra" nome="regra" [tamanho]="14" />}<span>{{ nomeDaCategoria(item.linha) ?? 'Sem categoria' }}</span><app-icone nome="baixo" [tamanho]="14" /></button>
+              <button
+                type="button"
+                class="revisao__categoria"
+                [class.revisao__categoria--sem]="nomeDaCategoria(item.linha) === null"
+                [class.revisao__categoria--regra]="porRegra(item.linha)"
+                [class.revisao__categoria--recorrencia]="porRecorrencia(item.linha)"
+                (click)="escolherCategoria(item.linha)"
+                [attr.aria-label]="rotuloDaCategoria(item.linha)"
+              >
+                @if (porRecorrencia(item.linha)) {
+                  <app-icone class="revisao__icone-regra" nome="repetir" [tamanho]="14" />
+                } @else if (porRegra(item.linha)) {
+                  <app-icone class="revisao__icone-regra" nome="regra" [tamanho]="14" />
+                }
+                <span>{{ nomeDaCategoria(item.linha) ?? 'Sem categoria' }}</span>
+                <app-icone nome="baixo" [tamanho]="14" />
+              </button>
               <app-valor class="revisao__valor" [valor]="item.linha.valor" />
             </li>
           }
@@ -162,9 +219,17 @@
     @if (contagens().paraImportar === 0) {
       <span class="revisao__resumo"><b>{{ parcelasParaCorrigir() }}</b> para corrigir. Nenhuma linha nova para importar.</span>
     } @else if (textoDasParcelas(); as parcelas) {
-      <span class="revisao__resumo"><b>{{ quantidadeMarcadas() }} de {{ contagens().paraImportar }}</b> marcadas · {{ parcelas }}</span>
+      <span class="revisao__resumo">
+        <b>{{ quantidadeMarcadas() }} de {{ contagens().paraImportar }}</b> marcadas@if (textoDasLigadas(); as ligadas) { · {{
+          ligadas
+        }}} · {{ parcelas }}
+      </span>
     } @else {
-      <span class="revisao__resumo"><b>{{ quantidadeMarcadas() }} de {{ contagens().paraImportar }}</b> marcadas. As desmarcadas, as já importadas e as de fora não entram.</span>
+      <span class="revisao__resumo">
+        <b>{{ quantidadeMarcadas() }} de {{ contagens().paraImportar }}</b> marcadas@if (textoDasLigadas(); as ligadas) { · {{
+          ligadas
+        }}}. As desmarcadas, as já importadas e as de fora não entram.
+      </span>
     }
     <button mat-stroked-button type="button" [disabled]="enviando()" (click)="cancelar.emit()">Cancelar</button>
     <button mat-flat-button type="button" class="revisao__importar-botao" [disabled]="enviando() || !podeConfirmar()" (click)="confirmar()">{{ textoDoBotao() }}</button>

@@ -2,7 +2,7 @@ import { TrechoDeTexto } from '../../shared/confirmacao/confirmacao-dialogo';
 import { dataCurta } from '../../shared/datas/data-curta';
 import { diaEMes, mesSemAno } from '../cartoes/apresentacao';
 import { nomesEmNegrito } from '../categorias/frases';
-import { marcaDoDia, nomeDoMesSemAno } from '../lancamentos/apresentacao';
+import { marcaDoDia, nomeDoMes, nomeDoMesSemAno } from '../lancamentos/apresentacao';
 
 /** A mensal no dia D, a semanal no dia da semana do início e a anual no dia e no mês do início (Fatia 07a). */
 export type Frequencia = 'MENSAL' | 'SEMANAL' | 'ANUAL';
@@ -18,7 +18,7 @@ function diaDaSemana(dataIso: string): number {
 }
 
 /** "26/11" no ano de hoje; "15/01/2027" noutro ano. */
-function diaComAno(dataIso: string, hoje: string): string {
+export function diaComAno(dataIso: string, hoje: string): string {
   return dataIso.slice(0, 4) === hoje.slice(0, 4) ? diaEMes(dataIso) : dataCurta(dataIso);
 }
 
@@ -104,6 +104,18 @@ export function rotuloDoPeriodo(frequencia: Frequencia, periodo: string, hoje: s
   }
   const mes = nomeDoMesSemAno(periodo.slice(0, 7));
   return periodo.slice(0, 4) === hoje.slice(0, 4) ? mes : `${mes} de ${periodo.slice(0, 4)}`;
+}
+
+/** O período numa frase (Fatia 07c): "de novembro" (noutro ano, "de novembro de 2025"), "da semana de 23/11" ou "de 2026". */
+export function nomeDoPeriodo(frequencia: Frequencia, periodo: string, hoje: string): string {
+  if (frequencia === 'ANUAL') {
+    return `de ${periodo.slice(0, 4)}`;
+  }
+  if (frequencia === 'SEMANAL') {
+    return `da semana de ${diaComAno(periodo, hoje)}`;
+  }
+  const mes = periodo.slice(0, 7);
+  return periodo.slice(0, 4) === hoje.slice(0, 4) ? `de ${nomeDoMesSemAno(mes).toLocaleLowerCase('pt-BR')}` : `de ${nomeDoMes(mes)}`;
 }
 
 /** A dica da frequência no diálogo; nula quando não há o que dizer. */

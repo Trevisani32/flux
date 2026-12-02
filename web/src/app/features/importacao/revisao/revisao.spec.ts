@@ -17,6 +17,17 @@ const categorias: ListaDeCategorias = {
   receitas: { ativas: [categoria(7, 'Salário', 'RECEITA')], arquivadas: [] },
 };
 
+const categoriasComLigacoes: ListaDeCategorias = {
+  despesas: {
+    ativas: [
+      categoria(3, 'Moradia', 'DESPESA', [categoria(4, 'Contas da casa', 'DESPESA')]),
+      categoria(6, 'Outras despesas', 'DESPESA'),
+    ],
+    arquivadas: [],
+  },
+  receitas: { ativas: [categoria(7, 'Salário', 'RECEITA')], arquivadas: [] },
+};
+
 function linha(parcial: Partial<LinhaDaPrevia>): LinhaDaPrevia {
   return { linha: 1, data: '2026-11-05', descricao: 'CAFE DA ESQUINA', valor: -6, situacao: 'NOVA', motivo: null, marcada: true,
     futuro: false, erro: null, parecido: null, sugestao: null, ...parcial };
@@ -41,14 +52,76 @@ const previa: Previa = {
   ],
 };
 
+const previaComLigacoes: Previa = {
+  ...previa,
+  contaNome: 'Banco Horizonte',
+  linhas: [
+    linha({
+      linha: 21,
+      data: '2026-11-25',
+      descricao: 'DEB AUT NETFIBRA 26',
+      valor: -119.9,
+      candidatas: [
+        { recorrenciaId: 1, periodo: '2026-11-01', data: '2026-11-26', descricao: 'Internet Fictícia', valor: -119.9,
+          valorVaria: false, atrasada: false, categoriaId: 4 },
+        { recorrenciaId: 16, periodo: '2026-11-01', data: '2026-11-24', descricao: 'Plano do celular Fictício', valor: -115,
+          valorVaria: false, atrasada: true, categoriaId: 4 },
+      ],
+      ligacao: { recorrenciaId: 1, periodo: '2026-11-01' },
+    }),
+    linha({
+      linha: 22,
+      data: '2026-11-24',
+      descricao: 'PIX ENVIADO MARIA FICT',
+      valor: -180,
+      sugestao: { regraId: 33, posicao: 3, condicao: 'CONTEM', texto: 'maria', categoriaId: 6, descricao: null },
+      candidatas: [{ recorrenciaId: 2, periodo: '2026-11-23', data: '2026-11-27', descricao: 'Diarista Fictícia', valor: -180,
+        valorVaria: false, atrasada: false, categoriaId: 3 }],
+      ligacao: { recorrenciaId: 2, periodo: '2026-11-23' },
+    }),
+    linha({
+      linha: 23,
+      data: '2026-11-24',
+      descricao: 'DEB AUT CELULAR',
+      valor: -115,
+      candidatas: [
+        { recorrenciaId: 16, periodo: '2026-11-01', data: '2026-11-24', descricao: 'Plano do celular Fictício', valor: -115,
+          valorVaria: false, atrasada: true, categoriaId: 4 },
+        { recorrenciaId: 1, periodo: '2026-11-01', data: '2026-11-26', descricao: 'Internet Fictícia', valor: -119.9,
+          valorVaria: false, atrasada: false, categoriaId: 4 },
+      ],
+      ligacao: { recorrenciaId: 16, periodo: '2026-11-01' },
+    }),
+    linha({
+      linha: 24,
+      data: '2026-11-03',
+      descricao: 'TED ALUGUEL IMOB FICT',
+      valor: -1850,
+      situacao: 'PROVAVEL',
+      marcada: false,
+      parecido: {
+        descricao: 'Aluguel Fictício',
+        data: '2026-11-01',
+        manual: true,
+        excluido: false,
+        criadoEm: '2026-11-01T12:00:00Z',
+        excluidoEm: null,
+        recorrencia: { recorrenciaId: 7, descricao: 'Aluguel Fictício', frequencia: 'MENSAL', periodo: '2026-11-01' },
+      },
+      candidatas: [],
+    }),
+  ],
+};
+
 describe('Revisao', () => {
-  function criar(atual: Previa = previa, escolha: EscolhaDoSeletor | undefined = undefined) {
+  function criar(atual: Previa = previa, escolha: EscolhaDoSeletor | undefined = undefined, lista: ListaDeCategorias = categorias,
+    hoje = '2026-11-10') {
     const dialogo = { open: vi.fn(() => ({ afterClosed: () => of(escolha) })) };
     TestBed.configureTestingModule({ imports: [Revisao], providers: [{ provide: MatDialog, useValue: dialogo }] });
     const fixture = TestBed.createComponent(Revisao);
     fixture.componentRef.setInput('previa', atual);
-    fixture.componentRef.setInput('categorias', categorias);
-    fixture.componentRef.setInput('hoje', '2026-11-10');
+    fixture.componentRef.setInput('categorias', lista);
+    fixture.componentRef.setInput('hoje', hoje);
     const emitidas: ConfirmacaoDaRevisao[] = [];
     const contas: number[] = [];
     fixture.componentInstance.importar.subscribe((confirmacao) => emitidas.push(confirmacao));
@@ -71,6 +144,17 @@ describe('Revisao', () => {
 
   function botao(elemento: HTMLElement, texto: string): HTMLButtonElement {
     return Array.from(elemento.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === texto) as HTMLButtonElement;
+  }
+
+  function seletor(elemento: HTMLElement, linha: number): HTMLSelectElement {
+    return elemento.querySelector(`#revisao-ligar-${linha}`) as HTMLSelectElement;
+  }
+
+  function ligar(elemento: HTMLElement, atualizar: () => void, linha: number, valor: string): void {
+    const campo = seletor(elemento, linha);
+    campo.value = valor;
+    campo.dispatchEvent(new Event('change'));
+    atualizar();
   }
 
   it('começa com as novas marcadas, menos a futura, e a barra só conta (decisões 18 e 21)', () => {
@@ -188,6 +272,143 @@ describe('Revisao', () => {
       aMao: [{ contaId: 1, descricaoBanco: 'PAG*UBERTRIP 8812', descricao: 'Uber', categoriaId: 1 }],
       porRegras: 1,
     }]);
+  });
+
+  it('a linha ligada mostra a descrição, a categoria e a marca da recorrência, e o seletor com as candidatas (Fatia 07c)', () => {
+    const { elemento } = criar(previaComLigacoes, undefined, categoriasComLigacoes, '2026-11-25');
+    const campo = seletor(elemento, 21);
+    const opcoes = Array.from(campo.options);
+
+    expect(textos(elemento, '.revisao__descricao b')).toEqual([
+      'Internet Fictícia', 'Diarista Fictícia', 'Plano do celular Fictício', 'TED ALUGUEL IMOB FICT',
+    ]);
+    expect(textos(elemento, '.revisao__banco')).toEqual([
+      'No extrato: DEB AUT NETFIBRA 26', 'No extrato: PIX ENVIADO MARIA FICT', 'No extrato: DEB AUT CELULAR',
+    ]);
+    expect(textos(elemento, '.revisao__categoria')).toEqual([
+      'Moradia › Contas da casa', 'Moradia', 'Moradia › Contas da casa', 'Sem categoria',
+    ]);
+    expect(elemento.querySelectorAll('.revisao__categoria--recorrencia')).toHaveLength(3);
+    expect(textos(elemento, '.revisao__por-recorrencia')).toEqual(['pela recorrência', 'pela recorrência', 'pela recorrência']);
+    expect(textos(elemento, '.revisao__regra-que-daria')).toEqual(['· a 3ª regra daria Outras despesas']);
+    expect(campo.getAttribute('aria-label')).toBe('Ligar DEB AUT NETFIBRA 26 de 25/11 a');
+    expect(opcoes.map((opcao) => opcao.text)).toEqual([
+      'Internet Fictícia · qui, 26/11 · −R$\u00a0119,90',
+      'Plano do celular Fictício · atrasada, 24/11 · −R$\u00a0115,00',
+      'Não ligar',
+    ]);
+    expect(campo.value).toBe('1:2026-11-01');
+    expect(opcoes[1].disabled).toBe(true);
+    expect(textos(elemento, '.revisao__nota--ligadas')).toEqual(['3 ligadas a previstos']);
+    expect(textos(elemento, '.revisao__resumo')).toEqual([
+      '3 de 4 marcadas · 3 ligadas a previstos. As desmarcadas, as já importadas e as de fora não entram.',
+    ]);
+  });
+
+  it('Não ligar volta a descrição do extrato e a categoria da regra; a ocorrência solta fica livre para outra linha', () => {
+    const { elemento, atualizar } = criar(previaComLigacoes, undefined, categoriasComLigacoes, '2026-11-25');
+
+    ligar(elemento, atualizar, 22, '');
+    expect(textos(elemento, '.revisao__descricao b')).toEqual([
+      'Internet Fictícia', 'PIX ENVIADO MARIA FICT', 'Plano do celular Fictício', 'TED ALUGUEL IMOB FICT',
+    ]);
+    expect(textos(elemento, '.revisao__banco')).toEqual(['No extrato: DEB AUT NETFIBRA 26', 'No extrato: DEB AUT CELULAR']);
+    expect(textos(elemento, '.revisao__categoria')).toEqual([
+      'Moradia › Contas da casa', 'Outras despesas', 'Moradia › Contas da casa', 'Sem categoria',
+    ]);
+    expect(textos(elemento, '.revisao__por')).toEqual(['pela 3ª regra']);
+    expect(textos(elemento, '.revisao__por-recorrencia')).toEqual(['pela recorrência', 'pela recorrência']);
+    expect(textos(elemento, '.revisao__resumo')).toEqual([
+      '3 de 4 marcadas · 2 ligadas a previstos. As desmarcadas, as já importadas e as de fora não entram.',
+    ]);
+
+    ligar(elemento, atualizar, 21, '');
+    expect(Array.from(seletor(elemento, 23).options).map((opcao) => ({ texto: opcao.text, disabled: opcao.disabled }))).toEqual([
+      { texto: 'Plano do celular Fictício · atrasada, 24/11 · −R$\u00a0115,00', disabled: false },
+      { texto: 'Internet Fictícia · qui, 26/11 · −R$\u00a0119,90', disabled: false },
+      { texto: 'Não ligar', disabled: false },
+    ]);
+  });
+
+  it('desmarcar solta a ligação e marcar de novo a devolve, se ninguém a pegou', () => {
+    const { elemento, atualizar } = criar(previaComLigacoes, undefined, categoriasComLigacoes, '2026-11-25');
+
+    caixa(elemento, 'Importar Plano do celular Fictício de 24/11').click();
+    atualizar();
+    expect(seletor(elemento, 23).disabled).toBe(true);
+    expect(seletor(elemento, 23).value).toBe('');
+    expect(Array.from(seletor(elemento, 21).options).map((opcao) => ({ texto: opcao.text, disabled: opcao.disabled }))).toEqual([
+      { texto: 'Internet Fictícia · qui, 26/11 · −R$\u00a0119,90', disabled: false },
+      { texto: 'Plano do celular Fictício · atrasada, 24/11 · −R$\u00a0115,00', disabled: false },
+      { texto: 'Não ligar', disabled: false },
+    ]);
+    expect(textos(elemento, '.revisao__resumo')).toEqual([
+      '2 de 4 marcadas · 2 ligadas a previstos. As desmarcadas, as já importadas e as de fora não entram.',
+    ]);
+
+    ligar(elemento, atualizar, 21, '16:2026-11-01');
+    caixa(elemento, 'Importar DEB AUT CELULAR de 24/11').click();
+    atualizar();
+    expect(seletor(elemento, 23).value).toBe('');
+    expect(textos(elemento, '.revisao__resumo')).toEqual([
+      '3 de 4 marcadas · 2 ligadas a previstos. As desmarcadas, as já importadas e as de fora não entram.',
+    ]);
+
+    botao(elemento, 'Desmarcar todas').click();
+    atualizar();
+    botao(elemento, 'Marcar todas').click();
+    atualizar();
+    expect([seletor(elemento, 21).value, seletor(elemento, 22).value, seletor(elemento, 23).value])
+      .toEqual(['16:2026-11-01', '2:2026-11-23', '']);
+  });
+
+  it('a categoria escolhida à mão vence a recorrência, e trocar a ligação não a muda', () => {
+    const { elemento, atualizar } = criar(previaComLigacoes, { categoriaId: 6, usarNasIguais: false }, categoriasComLigacoes, '2026-11-25');
+
+    const botaoDaCategoria = elemento.querySelector(
+      'button[aria-label="Categoria de Internet Fictícia: Moradia › Contas da casa, pela recorrência"]',
+    ) as HTMLButtonElement;
+    botaoDaCategoria.click();
+    atualizar();
+    expect(textos(elemento, '.revisao__categoria')).toEqual([
+      'Outras despesas', 'Moradia', 'Moradia › Contas da casa', 'Sem categoria',
+    ]);
+    expect(textos(elemento, '.revisao__por-recorrencia')).toEqual(['pela recorrência', 'pela recorrência']);
+    expect(elemento.querySelector('.revisao__categoria--recorrencia')?.textContent?.trim()).toBe('Moradia');
+
+    ligar(elemento, atualizar, 21, '');
+    expect(textos(elemento, '.revisao__categoria')).toEqual([
+      'Outras despesas', 'Moradia', 'Moradia › Contas da casa', 'Sem categoria',
+    ]);
+    expect(textos(elemento, '.revisao__por-recorrencia')).toEqual(['pela recorrência', 'pela recorrência']);
+  });
+
+  it('a confirmação leva a ocorrência, a descrição e a categoria da recorrência; a provável diz a confirmação à mão', () => {
+    const { fixture, elemento, emitidas } = criar(previaComLigacoes, undefined, categoriasComLigacoes, '2026-11-25');
+    const fatura: Previa = {
+      ...previaComLigacoes,
+      contaId: null,
+      contaNome: null,
+      dataSaldoInicial: null,
+      cartaoId: 2,
+      cartaoNome: 'Cartão Horizonte',
+      fatura: { mes: '2026-12', fechamento: '2026-11-25', vencimento: '2026-12-05', situacao: 'ABERTA' },
+    };
+
+    expect(textos(elemento, '.revisao__meta > span')).toContain('Parece Aluguel Fictício de novembro, confirmado à mão em 01/11.');
+    botao(elemento, 'Importar 3 lançamentos').click();
+    expect(emitidas).toEqual([{
+      escolhas: [
+        { linha: 21, categoriaId: 4, descricao: 'Internet Fictícia', ocorrencia: { recorrenciaId: 1, periodo: '2026-11-01' } },
+        { linha: 22, categoriaId: 3, descricao: 'Diarista Fictícia', ocorrencia: { recorrenciaId: 2, periodo: '2026-11-23' } },
+        { linha: 23, categoriaId: 4, descricao: 'Plano do celular Fictício', ocorrencia: { recorrenciaId: 16, periodo: '2026-11-01' } },
+      ],
+      aMao: [],
+      porRegras: 0,
+    }]);
+    fixture.componentRef.setInput('previa', fatura);
+    fixture.detectChanges();
+    expect(textos(elemento, '.revisao__meta > span')).toContain('Parece Aluguel Fictício de novembro, confirmado à mão em 01/11.');
   });
 
   it('sem linha para importar, mostra "Nada novo" e os avisos de outra conta e de arquivo repetido', () => {

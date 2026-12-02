@@ -38,6 +38,7 @@ import {
   TransferenciaDaImportacao,
 } from './importacao.service';
 import { PerfilCsv } from './perfil-csv/perfil-csv';
+import { fraseDosPrevistos } from './ligacoes';
 import { ConfirmacaoDaRevisao, Revisao } from './revisao/revisao';
 
 /**
@@ -158,6 +159,7 @@ export class Importacao {
     const resultado = this.resultado();
     return resultado === null ? null : frasesDoResultado(resultado, this.porRegras());
   });
+  readonly previstos = computed(() => fraseDosPrevistos(this.resultado()?.previstosConfirmados ?? [], this.hoje));
   /** Fatia 05c: a nota do resultado da fatura ("em Cartão Horizonte, fatura de dezembro · a compra em 10x criou…"). */
   readonly notaDaFatura = computed(() => {
     const resultado = this.resultado();
