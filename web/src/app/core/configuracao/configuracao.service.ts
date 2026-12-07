@@ -13,6 +13,7 @@ export class ConfiguracaoService {
 
   readonly configuracao = this.valor.asReadonly();
   readonly cadastroPublico = computed(() => this.valor().cadastroPublico);
+  readonly demo = computed(() => this.valor().demo);
 
   /** Busca a configuração pública. Nunca rejeita: se a API falhar, fica o padrão. */
   carregar(): Promise<ConfiguracaoPublica> {

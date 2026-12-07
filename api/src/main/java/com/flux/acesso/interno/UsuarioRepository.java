@@ -30,4 +30,22 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Modifying
     @Query("delete from Usuario u where u.emailConfirmadoEm is null and u.criadoEm < :limite")
     int apagarNaoConfirmadosCriadosAntesDe(@Param("limite") Instant limite);
+
+    /**
+     * Fatia 08a: se o usuário é uma demonstração, por projeção. Não carrega a entidade: quem trava a linha depois, na mesma
+     * transação, precisa lê-la já travada (a entidade gerenciada não se recarrega).
+     */
+    boolean existsByIdAndDemoExpiraEmIsNotNull(Long id);
+
+    /** Fatia 08a: a criação de demonstrações é uma de cada vez (o teto). */
+    @Query(value = "select 1 from pg_advisory_xact_lock(hashtextextended('demo:criacao', 0))", nativeQuery = true)
+    Integer travarCriacaoDeDemos();
+
+    @Query("select count(u) from Usuario u where u.demoExpiraEm > :agora")
+    long contarDemosAtivas(@Param("agora") Instant agora);
+
+    /** A condição demoExpiraEm não nula fica na consulta: o usuário comum nunca sai por aqui. */
+    @Modifying
+    @Query("delete from Usuario u where u.demoExpiraEm is not null and u.demoExpiraEm <= :agora")
+    int apagarDemosVencidas(@Param("agora") Instant agora);
 }

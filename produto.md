@@ -31,7 +31,7 @@ O que isso exige do produto:
 |---|---|---|
 | Usuário cadastrado | Cria a conta pelo cadastro público e confirma o e-mail | Só os próprios dados |
 | Usuário inicial | É criado na subida da aplicação a partir de variáveis de ambiente, já com o e-mail confirmado. É assim que o dono entra numa instância com o cadastro desligado | Só os próprios dados |
-| Visitante da demo | Botão "Entrar como demo", que só existe na instância de demonstração | Dados fictícios, restaurados todo dia |
+| Visitante da demo | Botão "Entrar como demo" ou o link /demo, só na instância com APP_DEMO=true. Não informa nome, e-mail nem senha | Um usuário temporário só dele, com 12 meses de dados fictícios, apagado em 24 horas |
 
 - O cadastro público é controlado pela variável `APP_CADASTRO_PUBLICO`. Na
   demonstração fica ligado; na instância do dono, ele decide.
@@ -155,6 +155,7 @@ O que isso exige do produto:
      | Reenviar confirmação | 3 por hora | 10 por hora |
      | Esqueci a senha | 3 por hora | 10 por hora |
      | Redefinir senha | — | 10 em 15 min |
+     | Entrar como demo (só com APP_DEMO=true) | — | 3 por hora |
      | Conferir a senha atual (trocar senha, trocar e-mail, excluir conta, exportar os dados; a certa também conta) | 10 em 15 min, por usuário | — |
      | Pedir a troca de e-mail (além da senha atual) | 3 por hora por endereço novo e 3 por hora por conta | — |
 
@@ -172,7 +173,7 @@ O que isso exige do produto:
 
 - fica em Minha conta, antes de “Excluir minha conta”; o diálogo de exclusão oferece
   exportar antes de apagar;
-- pede a senha atual e usa o mesmo limite de conferência das operações da conta;
+- pede a senha atual (na demonstração, não: módulo 13) e usa o mesmo limite de conferência das operações da conta;
 - o JSON completo leva os dados gravados, ligados pelos ids, com valores com sinal,
   datas ISO, horários em UTC e listas por id. Ficam fora senha, sessões, links,
   hashes e chaves internas; o próprio arquivo explica isso em `foraDoArquivo`;
@@ -747,14 +748,23 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 - A página mostra saldo hoje, menor saldo e o dia, fim, gráfico em degraus, pendências, dia a dia e “Por conta”.
 - O Início avisa quando uma conta do padrão pode ficar no negativo.
 
-### 13. Demonstração — Fatia 08
+### 13. Demonstração — Fatias 08a e 08b
 
-- Só existe na instância de demonstração, ligada pela variável `APP_DEMO=true`.
-- O usuário demo tem 12 meses de dados fictícios criados por um seed determinístico:
-  contas, cartão com parcelas, importações, regras, recorrências e orçamento.
-- Os dados são restaurados todo dia e a cada subida da aplicação.
-- Um aviso fixo diz "Ambiente de demonstração — dados fictícios".
-- Na demo não é possível trocar a senha, trocar o e-mail nem excluir o usuário demo.
+Ver [ADR 0026](decisoes/0026-demonstracao-com-usuario-temporario.md).
+
+- Só existe na instância com `APP_DEMO=true`. Ali, o Entrar mostra "Entrar como demo", e o link `/demo` entra direto.
+- Cada clique cria um usuário só daquele visitante, já com 12 meses de dados fictícios que terminam hoje: contas,
+  cartões com parcelas, importações, regras, recorrências, orçamento e transferências. Os dados saem de um roteiro
+  determinístico: a mesma data dá o mesmo resultado.
+- Ninguém vê o que outro visitante fez. O usuário demo não tem senha nem e-mail de verdade e nunca recebe e-mail.
+- A demo é apagada 24 horas depois de criada, ou antes, em "Encerrar a demonstração" (Minha conta ou o menu do
+  usuário). Usar não estende o prazo.
+- Limites: 3 demos por hora por IP e até 300 demos ao mesmo tempo (`APP_DEMO_TETO`).
+- Um aviso fixo diz "Ambiente de demonstração — dados fictícios" e quando a demo será apagada.
+- Na demo não é possível trocar a senha, trocar o e-mail nem excluir a conta (vira "Encerrar a demonstração").
+  Exportar os dados não pede senha.
+- A importação oferece dois extratos de exemplo, gerados para a data e para a demo.
+- Criar uma conta a partir da demo encerra a demo: os dados fictícios não passam para a conta nova.
 
 ## Fora do escopo por enquanto
 
@@ -772,7 +782,6 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 
 | Ponto | Decidir em |
 |---|---|
-| Demo: conta compartilhada, usuário temporário por visitante ou cadastro com dados de exemplo | Fatia 08 |
 | Provedor de e-mail em produção (SMTP) | Fatia 08 |
 | Hospedagem e domínio | Fatia 08 |
 | Desafio anti-robô (captcha) no cadastro, se aparecer abuso | Fatia 08 |
@@ -799,5 +808,6 @@ Ver [ADR 0023](decisoes/0023-projecao-de-saldo.md).
 | 07a | Recorrências: cadastro, previstos, confirmar, "Já lancei", pular, os previstos em Lançamentos e o card "A confirmar" | Concluída |
 | 07b | Projeção de saldo: página Projeção, pendências de hoje, gráfico em degraus e aviso no Início | Concluída |
 | 07c | Ligação das recorrências na importação: sugestão um a um na revisão do extrato e da fatura, a descrição e a categoria da recorrência, a confirmação pela importação e a provável duplicada da confirmação à mão | Concluída |
-| 07d | Orçamento: limites por categoria e subcategoria, gasto igual a Relatórios, previsto à parte, copiar do mês anterior e a linha no Início | Implementada, aguardando publicação |
-| 08 | Deploy, demo pública e README completo | — |
+| 07d | Orçamento: limites por categoria e subcategoria, gasto igual a Relatórios, previsto à parte, copiar do mês anterior e a linha no Início | Concluída |
+| 08a | Demonstração: usuário temporário, roteiro de 12 meses, limites, faixa e bloqueios | Implementada, aguardando publicação |
+| 08b | Publicação: fonte local, política, Caddy, cópias, guia e README completo | — |

@@ -12,6 +12,7 @@ import com.flux.acesso.UsuarioCriado;
 import com.flux.acesso.interno.dto.ContaResponse;
 import com.flux.acesso.interno.dto.EntrarRequest;
 import com.flux.acesso.interno.dto.UsuarioResponse;
+import com.flux.compartilhado.erro.CampoInvalidoException;
 import com.flux.compartilhado.erro.RecursoNaoEncontradoException;
 import com.flux.compartilhado.erro.RegraDeNegocioException;
 import jakarta.validation.Validator;
@@ -102,6 +103,7 @@ public class UsuarioService implements ConferenciaDaSenhaAtual {
 
     @Transactional
     public ContaResponse pedirTrocaDeEmail(Long usuarioId, String novoEmail, String senhaAtual) {
+        exigirQueNaoSejaDemo(usuarioId, "Na demonstração não dá para trocar o e-mail.");
         String emailNovo = normalizarEmail(novoEmail);
         // Os limites vêm antes da senha, para um 429 não revelar se ela estava certa.
         limites.pedirTrocaDeEmail(usuarioId, emailNovo);
@@ -129,6 +131,7 @@ public class UsuarioService implements ConferenciaDaSenhaAtual {
 
     @Transactional
     public void trocarSenha(Long usuarioId, String senhaAtual, String novaSenha) {
+        exigirQueNaoSejaDemo(usuarioId, "Na demonstração não dá para trocar a senha.");
         Usuario usuario = conferirSenhaAtual(usuarioId, senhaAtual);
         if (novaSenha.getBytes(UTF_8).length > 72) {
             throw new RegraDeNegocioException("A nova senha é longa demais.");
@@ -140,6 +143,7 @@ public class UsuarioService implements ConferenciaDaSenhaAtual {
 
     @Transactional
     public void excluir(Long usuarioId, String senhaAtual) {
+        exigirQueNaoSejaDemo(usuarioId, "Na demonstração não dá para excluir a conta. Use “Encerrar a demonstração”.");
         Usuario usuario = conferirSenhaAtual(usuarioId, senhaAtual);
         eventos.publishEvent(new ContaExcluida(UUID.randomUUID(), usuario.getEmail(), usuario.getNome(),
                 Instant.now(clock)));
@@ -150,11 +154,19 @@ public class UsuarioService implements ConferenciaDaSenhaAtual {
     @Override
     @Transactional(readOnly = true)
     public void conferir(Long usuarioId, String senhaAtual) {
+        // Fatia 08a (decisão 14): a demonstração não tem senha; o pedido conta no mesmo limite.
+        if (usuarioRepository.existsByIdAndDemoExpiraEmIsNotNull(usuarioId)) {
+            limites.conferirSenhaAtual(usuarioId);
+            return;
+        }
+        if (senhaAtual == null || senhaAtual.isBlank()) {
+            throw new CampoInvalidoException("senhaAtual", "Informe a senha atual.");
+        }
         conferirSenhaAtual(usuarioId, senhaAtual);
     }
 
     public UsuarioResponse resposta(Usuario usuario) {
-        return new UsuarioResponse(usuario.getId(), usuario.getNome(), usuario.getEmail());
+        return new UsuarioResponse(usuario.getId(), usuario.getNome(), usuario.getEmail(), demoDe(usuario));
     }
 
     private Usuario conferirSenhaAtual(Long usuarioId, String senhaAtual) {
@@ -180,6 +192,17 @@ public class UsuarioService implements ConferenciaDaSenhaAtual {
         ContaResponse.TermosAceitos termos = usuario.getTermosVersao() == null
                 ? null
                 : new ContaResponse.TermosAceitos(usuario.getTermosVersao(), usuario.getTermosAceitosEm());
-        return new ContaResponse(usuario.getId(), usuario.getNome(), usuario.getEmail(), pendente, termos);
+        return new ContaResponse(usuario.getId(), usuario.getNome(), usuario.getEmail(), pendente, termos, demoDe(usuario));
+    }
+
+    private static UsuarioResponse.Demo demoDe(Usuario usuario) {
+        return usuario.demo() ? new UsuarioResponse.Demo(usuario.getCriadoEm(), usuario.getDemoExpiraEm()) : null;
+    }
+
+    /** Fatia 08a (decisão 12): antes dos limites e da senha, por projeção (pedirTrocaDeEmail trava a linha depois). */
+    private void exigirQueNaoSejaDemo(Long usuarioId, String mensagem) {
+        if (usuarioRepository.existsByIdAndDemoExpiraEmIsNotNull(usuarioId)) {
+            throw new RegraDeNegocioException(mensagem);
+        }
     }
 }

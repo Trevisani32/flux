@@ -47,7 +47,7 @@ public class SegurancaConfig {
                 .authorizeHttpRequests(autorizacao -> autorizacao
                         .requestMatchers(HttpMethod.POST, "/api/auth/entrar", "/api/auth/renovar", "/api/auth/sair",
                                 "/api/auth/cadastrar", "/api/auth/confirmar-email", "/api/auth/reenviar-confirmacao",
-                                "/api/auth/esqueci-a-senha", "/api/auth/redefinir-senha")
+                                "/api/auth/esqueci-a-senha", "/api/auth/redefinir-senha", "/api/auth/demo")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/configuracao").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

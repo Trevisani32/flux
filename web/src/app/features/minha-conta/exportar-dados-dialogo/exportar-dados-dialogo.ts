@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 
 import { AGORA } from '../../../core/tempo/agora';
+import { TEXTOS_DA_DEMO } from '../../../core/demo/textos-da-demo';
 import { Alerta } from '../../../shared/alerta/alerta';
 import { dataIsoNoFuso } from '../../../shared/datas/data-curta';
 import { Icone } from '../../../shared/icone/icone';
@@ -18,6 +19,7 @@ import {
 
 export interface DadosDaExportacao {
   readonly formato: FormatoDaExportacao;
+  readonly demo: boolean;
 }
 
 @Component({
@@ -32,6 +34,7 @@ export class ExportarDadosDialogo {
   private readonly documento = inject(DOCUMENT);
 
   readonly dados = inject<DadosDaExportacao>(MAT_DIALOG_DATA);
+  readonly textosDaDemo = TEXTOS_DA_DEMO;
   readonly nome = nomeDoArquivo(this.dados.formato, dataIsoNoFuso(inject(AGORA)()));
   readonly senha = new FormControl('', { nonNullable: true, validators: [Validators.required] });
   readonly formulario = new FormGroup({ senha: this.senha });
@@ -41,13 +44,13 @@ export class ExportarDadosDialogo {
   readonly erro = signal<{ readonly icone: 'alerta' | 'relogio'; readonly texto: string } | null>(null);
 
   baixar(): void {
-    if (this.senha.invalid || this.baixando()) {
+    if ((!this.dados.demo && this.senha.invalid) || this.baixando()) {
       return;
     }
     this.baixando.set(true);
     this.erroSenha.set(null);
     this.erro.set(null);
-    this.servico.baixar(this.dados.formato, this.senha.value, this.nome).subscribe({
+    this.servico.baixar(this.dados.formato, this.dados.demo ? null : this.senha.value, this.nome).subscribe({
       next: (arquivo) => {
         salvarArquivo(this.documento, arquivo);
         this.referencia.close(arquivo.nome);

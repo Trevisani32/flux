@@ -2,7 +2,11 @@
   <form class="flux-formulario-publico" [formGroup]="formulario" (ngSubmit)="entrar()">
     <div class="flux-titulos-publicos">
       <h1>Entrar</h1>
-      <p>Que bom ver você de novo. Use o e-mail e a senha da sua conta.</p>
+      <p
+        [textContent]="demonstracaoLigada()
+          ? textosDaDemo.entrar.subtitulo
+          : 'Que bom ver você de novo. Use o e-mail e a senha da sua conta.'"
+      ></p>
     </div>
     @switch (aviso()) {
       @case ('senha-redefinida') {
@@ -11,6 +15,56 @@
       @case ('conta-excluida') {
         <app-alerta tipo="info" icone="info" titulo="Sua conta foi excluída."><p class="flux-alerta__texto">Todos os seus dados foram apagados. Enviamos a confirmação para o seu e-mail.</p></app-alerta>
       }
+      @case ('demo-encerrada') {
+        <app-alerta tipo="info" icone="info" [titulo]="textosDaDemo.entrar.encerrada">
+          <p class="flux-alerta__texto">{{ textosDaDemo.entrar.encerradaTexto }}</p>
+        </app-alerta>
+      }
+      @case ('demo-terminou') {
+        <app-alerta tipo="info" icone="info" [titulo]="textosDaDemo.entrar.terminou">
+          <p class="flux-alerta__texto">{{ textosDaDemo.entrar.terminouTexto }}</p>
+        </app-alerta>
+      }
+    }
+    @if (demonstracaoLigada()) {
+      <section class="entrar-demo" aria-labelledby="entrar-demo-titulo">
+        <h2 id="entrar-demo-titulo">{{ textosDaDemo.entrar.titulo }}</h2>
+        <p>{{ textosDaDemo.entrar.texto }}</p>
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="preparandoDemo()"
+          (click)="entrarComoDemo()"
+        >{{ textosDaDemo.entrar.botao }}</button>
+        @if (preparandoDemo()) {
+          <p class="entrar-demo__preparando" role="status">
+            <b>{{ textosDaDemo.entrar.preparando }}</b> {{ textosDaDemo.entrar.preparandoTexto }}
+          </p>
+        }
+        @if (erroDaDemo(); as erroDaDemo) {
+          @if (erroDaDemo === 'limite') {
+            <app-alerta tipo="erro" icone="relogio" papel="alert" [titulo]="textosDaDemo.entrar.limite">
+              <p class="flux-alerta__texto">{{ textosDaDemo.entrar.limiteTexto }}</p>
+            </app-alerta>
+          } @else if (erroDaDemo === 'cheia') {
+            <app-alerta tipo="erro" icone="alerta" papel="alert" [titulo]="textosDaDemo.entrar.cheia">
+              <p class="flux-alerta__texto">{{ textosDaDemo.entrar.cheiaTexto }}</p>
+            </app-alerta>
+          } @else {
+            <app-alerta tipo="erro" icone="alerta" papel="alert" [titulo]="textosDaDemo.entrar.falha" />
+          }
+        }
+        <p class="entrar-demo__termos">Ao entrar, você aceita os <a
+          href="/termos-de-uso"
+          target="_blank"
+          rel="noopener"
+        >Termos de uso</a> e a <a
+          href="/privacidade"
+          target="_blank"
+          rel="noopener"
+        >Política de privacidade</a>.</p>
+      </section>
+      <p class="entrar-demo__separador">{{ textosDaDemo.entrar.separador }}</p>
     }
     <div class="flux-campo">
       <label for="entrar-email">E-mail</label>
@@ -50,7 +104,11 @@
         <app-alerta tipo="erro" icone="alerta" titulo="Não foi possível entrar. Tente novamente." />
       }
     }
-    <button mat-flat-button type="submit" [disabled]="enviando()">{{ enviando() ? 'Entrando...' : 'Entrar' }}</button>
+    @if (demonstracaoLigada()) {
+      <button mat-stroked-button type="submit" [disabled]="enviando()">{{ enviando() ? 'Entrando...' : 'Entrar' }}</button>
+    } @else {
+      <button mat-flat-button type="submit" [disabled]="enviando()">{{ enviando() ? 'Entrando...' : 'Entrar' }}</button>
+    }
     @if (cadastroPublico()) {
       <p class="flux-troca">Ainda não tem conta? <a routerLink="/criar-conta">Criar conta</a></p>
     }

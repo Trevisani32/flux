@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -8,6 +8,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { AGORA } from '../../core/tempo/agora';
+import { AuthService } from '../../core/auth/auth.service';
+import { DemoService, ExemploDaDemo } from '../../core/demo/demo.service';
+import { TEXTOS_DA_DEMO, linhaDoExemplo } from '../../core/demo/textos-da-demo';
 import { Alerta } from '../../shared/alerta/alerta';
 import { CabecalhoPagina } from '../../shared/cabecalho-pagina/cabecalho-pagina';
 import { abrirConfirmacao, TrechoDeTexto } from '../../shared/confirmacao/confirmacao-dialogo';
@@ -40,6 +43,7 @@ import {
 import { PerfilCsv } from './perfil-csv/perfil-csv';
 import { fraseDosPrevistos } from './ligacoes';
 import { ConfirmacaoDaRevisao, Revisao } from './revisao/revisao';
+import { salvarArquivo } from '../minha-conta/exportacao.service';
 
 /**
  * A página de Importação (decisões 1 a 4 e 27 a 33): "Nova importação" e o histórico; escolhido
@@ -62,6 +66,9 @@ import { ConfirmacaoDaRevisao, Revisao } from './revisao/revisao';
 })
 export class Importacao {
   private readonly servico = inject(ImportacaoService);
+  private readonly auth = inject(AuthService);
+  private readonly demoService = inject(DemoService);
+  private readonly documento = inject(DOCUMENT);
   private readonly contasService = inject(ContasService);
   private readonly cartoesService = inject(CartoesService);
   private readonly categoriasService = inject(CategoriasService);
@@ -78,6 +85,11 @@ export class Importacao {
   private aMao: readonly EscolhaAMao[] = [];
 
   readonly hoje = dataIsoNoFuso(inject(AGORA)());
+  readonly demonstracao = this.auth.demo;
+  readonly textosDaDemo = TEXTOS_DA_DEMO;
+  readonly linhaDoExemplo = linhaDoExemplo;
+  readonly exemplos = signal<readonly ExemploDaDemo[] | null>(null);
+  readonly falhaDoExemplo = signal(false);
   readonly contas = signal<ListaDeContas | null>(null);
   /** Fatia 05c: os cartões, para "Importar em"; sem eles (a lista falhou), só as contas. */
   readonly cartoes = signal<ListaDeCartoes | null>(null);
@@ -188,6 +200,12 @@ export class Importacao {
     });
     this.categoriasService.listar().subscribe({ next: (lista) => this.categorias.set(lista), error: () => this.falha.set(true) });
     this.carregarHistorico();
+    if (this.demonstracao() !== null) {
+      this.demoService.exemplos().subscribe({
+        next: (exemplos) => this.exemplos.set(exemplos),
+        error: () => this.exemplos.set(null),
+      });
+    }
   }
 
   /**
@@ -225,6 +243,30 @@ export class Importacao {
     if (this.erroDoArquivo() === null) {
       this.lerArquivo();
     }
+  }
+
+  usarExemplo(exemplo: ExemploDaDemo): void {
+    this.falhaDoExemplo.set(false);
+    this.demoService.arquivo(exemplo.nome).subscribe({
+      next: (blob) => {
+        this.arquivo.set(new File([blob], exemplo.nome, { type: blob.type }));
+        this.previa.set(null);
+        this.erroDoArquivo.set(null);
+        this.faturaEscolhida.set(exemplo.fatura);
+        const destinoId = exemplo.destino === 'CONTA' ? exemplo.contaId : exemplo.cartaoId;
+        this.destino.set(destinoId === null ? null : { tipo: exemplo.destino === 'CONTA' ? 'conta' : 'cartao', id: destinoId });
+        this.lerArquivo();
+      },
+      error: () => this.falhaDoExemplo.set(true),
+    });
+  }
+
+  baixarExemplo(exemplo: ExemploDaDemo): void {
+    this.falhaDoExemplo.set(false);
+    this.demoService.arquivo(exemplo.nome).subscribe({
+      next: (conteudo) => salvarArquivo(this.documento, { nome: exemplo.nome, conteudo }),
+      error: () => this.falhaDoExemplo.set(true),
+    });
   }
 
   soltar(evento: DragEvent): void {

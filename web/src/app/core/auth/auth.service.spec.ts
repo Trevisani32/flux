@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { AuthService } from './auth.service';
 import { SessaoResponse, Usuario } from './sessao';
 
 describe('AuthService', () => {
-  const usuario: Usuario = { id: 1, nome: 'Dev', email: 'dev@flux.local' };
+  const usuario: Usuario = { id: 1, nome: 'Dev', email: 'dev@flux.local', demo: null };
   const sessao: SessaoResponse = {
     tokenAcesso: 'token-de-acesso',
     expiraEm: '2026-11-06T12:15:00Z',
@@ -109,11 +109,50 @@ describe('AuthService', () => {
     auth.entrar('dev@flux.local', 'senha-de-dev-123').subscribe();
     httpTesting.expectOne('/api/auth/entrar').flush(sessao);
 
-    auth.atualizarUsuario({ id: 1, nome: 'Novo nome', email: 'novo@flux.local' });
-    expect(auth.usuario()).toEqual({ id: 1, nome: 'Novo nome', email: 'novo@flux.local' });
+    auth.atualizarUsuario({ id: 1, nome: 'Novo nome', email: 'novo@flux.local', demo: null });
+    expect(auth.usuario()).toEqual({ id: 1, nome: 'Novo nome', email: 'novo@flux.local', demo: null });
 
     auth.limparSessao();
-    auth.atualizarUsuario({ id: 1, nome: 'Ignorado', email: 'ignorado@flux.local' });
+    auth.atualizarUsuario({ id: 1, nome: 'Ignorado', email: 'ignorado@flux.local', demo: null });
     expect(auth.usuario()).toBeNull();
+  });
+
+  it('entrar como demo guarda a sessão da demo', () => {
+    const visitante: Usuario = {
+      id: 7,
+      nome: 'Visitante',
+      email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+      demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+    };
+    auth.entrarComoDemo().subscribe();
+    const pedido = httpTesting.expectOne({ method: 'POST', url: '/api/auth/demo' });
+    expect(pedido.request.body).toEqual({});
+    pedido.flush({ tokenAcesso: 'demo-token', expiraEm: '2026-12-02T18:55:00Z', usuario: visitante });
+    expect(auth.usuario()).toEqual(visitante);
+    expect(auth.demo()).toEqual(visitante.demo);
+    expect(auth.autenticado()).toBe(true);
+  });
+
+  it('encerrar a demo limpa a sessão só no sucesso', () => {
+    const visitante: Usuario = {
+      id: 7,
+      nome: 'Visitante',
+      email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+      demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+    };
+    auth.entrarComoDemo().subscribe();
+    httpTesting.expectOne('/api/auth/demo').flush({ tokenAcesso: 'demo-token', expiraEm: '2026-12-02T18:55:00Z', usuario: visitante });
+    let erro: unknown;
+    auth.encerrarDemo().subscribe({ error: (atual) => erro = atual });
+    httpTesting.expectOne({ method: 'POST', url: '/api/demo/encerrar' }).flush(null, { status: 500, statusText: 'Erro' });
+    expect((erro as HttpErrorResponse).status).toBe(500);
+    expect(auth.autenticado()).toBe(true);
+    expect(auth.usuario()).toEqual(visitante);
+    expect(auth.demo()).toEqual(visitante.demo);
+    auth.encerrarDemo().subscribe();
+    httpTesting.expectOne({ method: 'POST', url: '/api/demo/encerrar' }).flush(null, { status: 204, statusText: 'Sem conteúdo' });
+    expect(auth.autenticado()).toBe(false);
+    expect(auth.usuario()).toBeNull();
+    expect(auth.demo()).toBeNull();
   });
 });

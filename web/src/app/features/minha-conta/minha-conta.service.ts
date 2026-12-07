@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
+import { DemoDoUsuario } from '../../core/auth/sessao';
+
 export interface TrocaDeEmailPendente {
   readonly email: string;
   readonly expiraEm: string;
@@ -19,6 +21,7 @@ export interface Conta {
   readonly email: string;
   readonly trocaDeEmailPendente: TrocaDeEmailPendente | null;
   readonly termos: TermosAceitos | null;
+  readonly demo: DemoDoUsuario | null;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -18,6 +18,9 @@
         <app-botao-usuario [nome]="nome()" [compacto]="true" [menu]="menuUsuario" />
       </header>
     }
+    @if (demo(); as demo) {
+      <app-faixa-da-demo [expiraEm]="demo.expiraEm" [desktop]="desktop()" [criarConta]="cadastroPublico()" (criar)="criarConta()" />
+    }
     <main class="principal"><router-outlet /></main>
   </mat-sidenav-content>
 </mat-sidenav-container>
@@ -25,5 +28,9 @@
 <mat-menu #menuUsuario="matMenu" class="flux-menu" [xPosition]="desktop() ? 'after' : 'before'" [yPosition]="desktop() ? 'above' : 'below'">
   <a mat-menu-item routerLink="/minha-conta"><app-icone matMenuItemIcon nome="pessoa" />Minha conta</a>
   <mat-divider />
-  <button mat-menu-item type="button" (click)="sair()"><app-icone matMenuItemIcon nome="sair" />Sair</button>
+  @if (demo()) {
+    <button mat-menu-item type="button" (click)="encerrarDemo()"><app-icone matMenuItemIcon nome="sair" />Encerrar a demonstração</button>
+  } @else {
+    <button mat-menu-item type="button" (click)="sair()"><app-icone matMenuItemIcon nome="sair" />Sair</button>
+  }
 </mat-menu>

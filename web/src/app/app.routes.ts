@@ -5,6 +5,10 @@ import { cadastroLigadoGuard } from './core/configuracao/cadastro.guard';
 
 export const routes: Routes = [
   {
+    path: 'demo', title: 'Demonstração | Flux',
+    loadComponent: () => import('./features/auth/demo/demo').then((m) => m.Demo),
+  },
+  {
     path: 'entrar', title: 'Entrar | Flux', canActivate: [visitanteGuard],
     loadComponent: () => import('./features/auth/entrar/entrar').then((m) => m.Entrar),
   },

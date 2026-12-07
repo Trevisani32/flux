@@ -23,6 +23,8 @@ app:
       nome: Responsável fictício
       email: privacidade@teste.local
     limite-por-ip: true
+  demo:
+    ligada: true
   email:
     remetente: nao-responda@teste.local
   agendamentos:

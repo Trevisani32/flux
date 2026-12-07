@@ -54,7 +54,8 @@ final class CatalogoDaExportacao {
                     instante("email_confirmado_em", "emailConfirmadoEm"),
                     texto("termos_versao", "termosVersao"),
                     instante("termos_aceitos_em", "termosAceitosEm"),
-                    instante("atualizado_em", "atualizadoEm")),
+                    instante("atualizado_em", "atualizadoEm"),
+                    instante("demo_expira_em", "demoExpiraEm")),
                     Set.of("id", "senha_hash")),
             new Tabela("contas", "contas", List.of(
                     inteiro("id", "id"),

@@ -1,0 +1,6 @@
+<section class="faixa-da-demo" [class.faixa-da-demo--desktop]="desktop()" [attr.aria-label]="textos.regiao">
+  <span class="faixa-da-demo__texto">{{ texto() }}</span>
+  @if (desktop() && criarConta()) {
+    <button mat-stroked-button type="button" (click)="criar.emit()">{{ textos.criarConta }}</button>
+  }
+</section>

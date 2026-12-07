@@ -41,6 +41,10 @@ public class Usuario {
     @Column(name = "termos_aceitos_em")
     private Instant termosAceitosEm;
 
+    /** Fatia 08a: nulo no usuário comum; na demonstração, quando ela vence (ADR 0026). */
+    @Column(name = "demo_expira_em")
+    private Instant demoExpiraEm;
+
     public Usuario() {
     }
 
@@ -78,6 +82,27 @@ public class Usuario {
 
     public Instant getTermosAceitosEm() {
         return termosAceitosEm;
+    }
+
+    public Instant getCriadoEm() {
+        return criadoEm;
+    }
+
+    public Instant getDemoExpiraEm() {
+        return demoExpiraEm;
+    }
+
+    public boolean demo() {
+        return demoExpiraEm != null;
+    }
+
+    /** O usuário demo: e-mail confirmado, termos aceitos no clique e o vencimento. */
+    public static Usuario demo(String email, String senhaHash, String versaoDosTermos, Instant agora, Instant expiraEm) {
+        Usuario usuario = new Usuario("Visitante", email, senhaHash, agora);
+        usuario.confirmarEmail(agora);
+        usuario.aceitarTermos(versaoDosTermos, agora);
+        usuario.demoExpiraEm = expiraEm;
+        return usuario;
     }
 
     public boolean emailConfirmado() {

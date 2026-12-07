@@ -16,14 +16,18 @@ describe('Entrar', () => {
   const sessao = {
     tokenAcesso: 'token-de-acesso',
     expiraEm: '2026-11-06T12:15:00Z',
-    usuario: { id: 1, nome: 'Dev', email },
+    usuario: { id: 1, nome: 'Dev', email, demo: null },
   };
 
   let httpTesting: HttpTestingController;
 
   afterEach(() => httpTesting.verify());
 
-  function criarComponente(retorno?: string, opcoes: { aviso?: string; cadastroPublico?: boolean } = {}): {
+  function criarComponente(retorno?: string, opcoes: {
+    estado?: Record<string, string>;
+    cadastroPublico?: boolean;
+    demo?: boolean;
+  } = {}): {
     componente: Entrar;
     elemento: HTMLElement;
     navegar: ReturnType<typeof vi.spyOn>;
@@ -43,8 +47,14 @@ describe('Entrar', () => {
             },
           },
         },
-        { provide: EstadoDaNavegacao, useValue: { texto: (chave: string) => (chave === 'aviso' ? opcoes.aviso ?? null : null) } },
-        { provide: ConfiguracaoService, useValue: { cadastroPublico: signal(opcoes.cadastroPublico ?? false) } },
+        { provide: EstadoDaNavegacao, useValue: { texto: (chave: string) => opcoes.estado?.[chave] ?? null } },
+        {
+          provide: ConfiguracaoService,
+          useValue: {
+            cadastroPublico: signal(opcoes.cadastroPublico ?? false),
+            demo: signal(opcoes.demo ?? false),
+          },
+        },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -193,7 +203,7 @@ describe('Entrar', () => {
   });
 
   it('mostra o aviso de conta excluída vindo da navegação', () => {
-    const { elemento } = criarComponente(undefined, { aviso: 'conta-excluida' });
+    const { elemento } = criarComponente(undefined, { estado: { aviso: 'conta-excluida' } });
     expect(elemento.querySelector('[role="status"] strong')?.textContent).toBe('Sua conta foi excluída.');
   });
 
@@ -204,5 +214,117 @@ describe('Entrar', () => {
     TestBed.resetTestingModule();
     const ligado = criarComponente(undefined, { cadastroPublico: true });
     expect(ligado.elemento.querySelector('a[href="/criar-conta"]')?.textContent).toBe('Criar conta');
+  });
+
+  it('com a demo ligada, o card vem antes do formulário e Entrar fica contornado', () => {
+    const { elemento } = criarComponente(undefined, { demo: true });
+    expect(elemento.querySelector('.flux-titulos-publicos p')?.textContent).toBe('Conheça o Flux com dados fictícios ou use a sua conta.');
+    expect(elemento.querySelector('#entrar-demo-titulo')?.textContent).toBe('Conheça o Flux sem cadastro');
+    expect(elemento.querySelector('.entrar-demo > p')?.textContent)
+      .toBe('Um clique cria um usuário só seu, com 12 meses de dados fictícios. Ele é apagado em 24 horas.');
+    expect(elemento.querySelector('.entrar-demo__termos')?.textContent)
+      .toBe('Ao entrar, você aceita os Termos de uso e a Política de privacidade.');
+    const termos = elemento.querySelector<HTMLAnchorElement>('.entrar-demo__termos a[href="/termos-de-uso"]')!;
+    const privacidade = elemento.querySelector<HTMLAnchorElement>('.entrar-demo__termos a[href="/privacidade"]')!;
+    expect(termos.getAttribute('target')).toBe('_blank');
+    expect(termos.getAttribute('rel')).toBe('noopener');
+    expect(privacidade.getAttribute('target')).toBe('_blank');
+    expect(privacidade.getAttribute('rel')).toBe('noopener');
+    const botaoDemo = elemento.querySelector<HTMLButtonElement>('.entrar-demo button')!;
+    expect(botaoDemo.textContent?.trim()).toBe('Entrar como demo');
+    expect(botaoDemo.classList.contains('mat-mdc-unelevated-button')).toBe(true);
+    expect(elemento.querySelectorAll('.mat-mdc-unelevated-button').length).toBe(1);
+    expect(elemento.querySelector('.entrar-demo__separador')?.textContent).toBe('ou entre com a sua conta');
+    const email = elemento.querySelector('#entrar-email')!;
+    const card = elemento.querySelector('.entrar-demo')!;
+    const separador = elemento.querySelector('.entrar-demo__separador')!;
+    expect(card.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(separador.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const entrar = Array.from(elemento.querySelectorAll('button'))
+      .find((botao) => botao.textContent?.trim() === 'Entrar');
+    expect(entrar?.classList.contains('mat-mdc-outlined-button')).toBe(true);
+    TestBed.resetTestingModule();
+    const desligado = criarComponente();
+    expect(desligado.elemento.textContent).not.toContain('Entrar como demo');
+    expect(desligado.elemento.querySelector('.flux-titulos-publicos p')?.textContent)
+      .toBe('Que bom ver você de novo. Use o e-mail e a senha da sua conta.');
+  });
+
+  it('entrar como demo desliga o botão, mostra o preparo e vai à raiz', () => {
+    const { elemento, navegar, atualizar } = criarComponente('/contas', { demo: true });
+    const botao = Array.from(elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .find((item) => item.textContent?.trim() === 'Entrar como demo');
+    botao?.click();
+    botao?.click();
+    atualizar();
+    const pedidos = httpTesting.match({ method: 'POST', url: '/api/auth/demo' });
+    expect(pedidos).toHaveLength(1);
+    const pedido = pedidos[0];
+    expect(pedido.request.body).toEqual({});
+    expect(botao?.disabled).toBe(true);
+    expect(elemento.querySelector('[role="status"]')?.textContent?.trim())
+      .toBe('Preparando a sua demonstração… Criando 12 meses de dados fictícios. Leva um ou dois segundos.');
+    pedido.flush({
+      tokenAcesso: 'demo',
+      expiraEm: '2026-12-02T18:55:00Z',
+      usuario: {
+        id: 7,
+        nome: 'Visitante',
+        email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+        demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+      },
+    });
+    expect(navegar).toHaveBeenCalledWith('/');
+  });
+
+  it('429, 503 e outro erro mostram o alerta do card e religam o botão', () => {
+    const erros = [
+      [429, 'Muitas demonstrações seguidas.', 'Tente de novo em alguns minutos.'],
+      [
+        503,
+        'A demonstração está cheia agora.',
+        'Muita gente está usando ao mesmo tempo. Tente de novo em alguns minutos ou crie uma conta.',
+      ],
+      [500, 'Não foi possível preparar a demonstração. Tente novamente.', ''],
+    ] as const;
+    for (const [status, titulo, texto] of erros) {
+      TestBed.resetTestingModule();
+      const { elemento, atualizar } = criarComponente(undefined, { demo: true });
+      const botao = Array.from(elemento.querySelectorAll<HTMLButtonElement>('button'))
+        .find((item) => item.textContent?.trim() === 'Entrar como demo');
+      botao?.click();
+      httpTesting.expectOne('/api/auth/demo').flush(null, { status, statusText: 'Erro' });
+      atualizar();
+      expect(elemento.querySelector('.entrar-demo [role="alert"] .flux-alerta__titulo')?.textContent).toBe(titulo);
+      if (texto === '') {
+        expect(elemento.querySelector('.entrar-demo [role="alert"] .flux-alerta__texto')).toBeNull();
+      } else {
+        expect(elemento.querySelector('.entrar-demo [role="alert"] .flux-alerta__texto')?.textContent).toBe(texto);
+      }
+      expect(elemento.querySelector('.entrar-demo [role="status"]')).toBeNull();
+      expect(botao?.disabled).toBe(false);
+    }
+  });
+
+  it('os avisos da demonstração vindos da navegação', () => {
+    const encerrada = criarComponente(undefined, { estado: { aviso: 'demo-encerrada' }, demo: true });
+    expect(encerrada.elemento.querySelector('[role="status"] strong')?.textContent).toBe('Demonstração encerrada.');
+    expect(encerrada.elemento.querySelector('[role="status"] .flux-alerta__texto')?.textContent)
+      .toBe('Os dados fictícios foram apagados. Você pode começar outra quando quiser.');
+    TestBed.resetTestingModule();
+    const terminou = criarComponente(undefined, { estado: { aviso: 'demo-terminou' }, demo: true });
+    expect(terminou.elemento.querySelector('[role="status"] strong')?.textContent).toBe('A sua demonstração terminou.');
+    expect(terminou.elemento.querySelector('[role="status"] .flux-alerta__texto')?.textContent)
+      .toBe('Ela durou 24 horas, e os dados fictícios foram apagados.');
+    TestBed.resetTestingModule();
+    const cheia = criarComponente(undefined, { demo: true, estado: { demo: 'cheia' } });
+    expect(cheia.elemento.querySelector('.entrar-demo [role="alert"] .flux-alerta__titulo')?.textContent)
+      .toBe('A demonstração está cheia agora.');
+    expect(cheia.elemento.querySelector('.entrar-demo [role="alert"] .flux-alerta__texto')?.textContent)
+      .toBe('Muita gente está usando ao mesmo tempo. Tente de novo em alguns minutos ou crie uma conta.');
+    httpTesting.expectNone('/api/auth/demo');
+    const botaoDemo = Array.from(cheia.elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .find((botao) => botao.textContent?.trim() === 'Entrar como demo');
+    expect(botaoDemo?.disabled).toBe(false);
   });
 });

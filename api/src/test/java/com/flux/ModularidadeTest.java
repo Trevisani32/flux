@@ -30,7 +30,8 @@ class ModularidadeTest {
      * relatórios (ADR 0020). Exportação depende só de compartilhado e de acesso (a conferência da senha), e ninguém depende
      * dela (ADR 0021). Recorrências depende de contas, cartões, categorias e lançamentos, implementa PrevistosNaLista e
      * UsoDaCategoria, e só a projeção depende dela (ADR 0022 e ADR 0023). Projeção depende de contas, cartões, lançamentos e
-     * recorrências, pelas APIs públicas deles, e ninguém depende dela (ADR 0023).
+     * recorrências, pelas APIs públicas deles, e ninguém depende dela (ADR 0023). A demonstração depende só de compartilhado e
+     * de acesso (UsuariosDaDemo), grava o resto por SQL, e ninguém depende dela (ADR 0026).
      */
     @Test
     void dependenciasSeguemADirecaoCombinada() {
@@ -71,6 +72,11 @@ class ModularidadeTest {
         for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "importacao", "acesso", "relatorios",
                 "exportacao", "recorrencias", "projecao")) {
             assertThat(dependenciasDiretas(modulo)).doesNotContain("orcamento");
+        }
+        assertThat(dependenciasDiretas("demo")).containsExactlyInAnyOrder("compartilhado", "acesso");
+        for (String modulo : Set.of("contas", "categorias", "cartoes", "lancamentos", "categorizacao", "importacao", "acesso", "relatorios",
+                "exportacao", "recorrencias", "projecao", "orcamento")) {
+            assertThat(dependenciasDiretas(modulo)).doesNotContain("demo");
         }
     }
 

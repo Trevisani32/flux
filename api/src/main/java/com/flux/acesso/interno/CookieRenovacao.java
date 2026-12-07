@@ -1,5 +1,7 @@
 package com.flux.acesso.interno;
 
+import java.time.Duration;
+
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
@@ -15,10 +17,11 @@ public class CookieRenovacao {
         this.propriedades = propriedades;
     }
 
-    public ResponseCookie criar(String token) {
+    /** {@code validade}: o que falta para o token vencer (30 dias; na demonstração, até ela vencer). */
+    public ResponseCookie criar(String token, Duration validade) {
         return ResponseCookie.from(NOME, token)
                 .path(PATH)
-                .maxAge(propriedades.renovacao().validade())
+                .maxAge(validade)
                 .secure(propriedades.renovacao().cookieSeguro())
                 .httpOnly(true)
                 .sameSite("Strict")

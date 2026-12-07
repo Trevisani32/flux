@@ -19,6 +19,7 @@ describe('ConfiguracaoService', () => {
 
   const resposta: ConfiguracaoPublica = {
     cadastroPublico: true,
+    demo: false,
     controlador: { nome: 'Responsável', email: 'privacidade@teste.local' },
     versaoDosTermos: '2026-11-06',
   };

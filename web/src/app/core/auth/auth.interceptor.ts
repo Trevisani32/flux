@@ -16,6 +16,8 @@ export const authInterceptor: HttpInterceptorFn = (requisicao, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const token = auth.tokenAcesso();
+  // Lido no envio: com vários pedidos ao mesmo tempo, o primeiro que falha limpa a sessão antes dos outros.
+  const eraDemo = auth.usuario()?.demo != null;
   const comAutorizacao = token === null
     ? requisicao
     : requisicao.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
@@ -35,7 +37,11 @@ export const authInterceptor: HttpInterceptorFn = (requisicao, next) => {
       }),
       catchError(() => {
         auth.limparSessao();
-        void router.navigate(['/entrar'], { queryParams: { retorno: router.url } });
+        if (eraDemo) {
+          void router.navigate(['/entrar'], { state: { aviso: 'demo-terminou' } });
+        } else {
+          void router.navigate(['/entrar'], { queryParams: { retorno: router.url } });
+        }
         return throwError(() => erro);
       }),
     );

@@ -86,8 +86,8 @@ class AutenticacaoServiceTest {
         when(tokenRenovacaoRepository.buscarComTravaPorHash(anyString())).thenReturn(Optional.of(antigo));
         when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
         when(tokenRenovacaoRepository.save(any(TokenRenovacao.class))).thenReturn(novo);
-        when(tokenAcessoService.emitir(1L)).thenReturn(new TokenAcessoEmitido("jwt", AGORA.plus(Duration.ofMinutes(15))));
-        when(usuarioService.resposta(usuario)).thenReturn(new UsuarioResponse(1L, "Teste", "teste@teste.local"));
+        when(tokenAcessoService.emitir(1L, null)).thenReturn(new TokenAcessoEmitido("jwt", AGORA.plus(Duration.ofMinutes(15))));
+        when(usuarioService.resposta(usuario)).thenReturn(new UsuarioResponse(1L, "Teste", "teste@teste.local", null));
 
         service.renovar("token");
 
@@ -143,8 +143,8 @@ class AutenticacaoServiceTest {
         when(usuario.emailConfirmado()).thenReturn(true);
         when(usuarioRepository.findByEmail("dev@teste.local")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("senha", "hash")).thenReturn(true);
-        when(tokenAcessoService.emitir(1L)).thenReturn(new TokenAcessoEmitido("jwt", AGORA.plusSeconds(900)));
-        when(usuarioService.resposta(usuario)).thenReturn(new UsuarioResponse(1L, "Dev", "dev@teste.local"));
+        when(tokenAcessoService.emitir(1L, null)).thenReturn(new TokenAcessoEmitido("jwt", AGORA.plusSeconds(900)));
+        when(usuarioService.resposta(usuario)).thenReturn(new UsuarioResponse(1L, "Dev", "dev@teste.local", null));
 
         service.entrar("dev@teste.local", "senha", "127.0.0.1");
 

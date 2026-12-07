@@ -1,2 +1,79 @@
 // As regras da página ficam na parcial global web/src/styles/_importacao.scss, prefixadas por
 // app-importacao (Plano B da Fatia 01: o orçamento de 4 kB por componente).
+
+:host {
+  display: block;
+}
+
+.importacao__opcoes {
+  min-width: 0;
+}
+
+.importacao__exemplos {
+  gap: var(--flux-espaco-4);
+}
+
+.importacao__nota {
+  margin: 2px 0 0;
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.importacao__exemplo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--flux-espaco-3);
+  padding-top: var(--flux-espaco-3);
+  border-top: 1px solid var(--flux-borda);
+}
+
+.importacao__exemplo-textos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.importacao__exemplo-textos b {
+  overflow-wrap: anywhere;
+}
+
+.importacao__exemplo-textos span,
+.importacao__exemplo-resumo {
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.importacao__exemplo-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: var(--flux-espaco-4);
+}
+
+.importacao__exemplo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 1200px) {
+  .importacao__opcoes--exemplos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--flux-espaco-4);
+  }
+
+  .importacao__opcoes--exemplos .importacao__nova {
+    order: -1;
+  }
+
+  .importacao__opcoes--exemplos .importacao__campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
