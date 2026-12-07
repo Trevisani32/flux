@@ -22,6 +22,9 @@ app:
       nome: Responsável fictício
       email: privacidade@flux.local
     limite-por-ip: false
+  demo:
+    ligada: true
+    limite-por-ip: false
   email:
     remetente: nao-responda@flux.local
 springdoc:

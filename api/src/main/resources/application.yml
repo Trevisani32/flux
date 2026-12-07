@@ -63,6 +63,9 @@ app:
       nome: ${APP_CONTROLADOR_NOME:}
       email: ${APP_CONTROLADOR_EMAIL:}
     limite-por-ip: true
+  # Fatia 08a: a demonstração (ADR 0026). APP_DEMO_TETO, APP_DEMO_DURACAO e APP_DEMO_LIMITEPORIP entram pelo nome.
+  demo:
+    ligada: ${APP_DEMO:false}
   email:
     remetente: ${APP_EMAIL_REMETENTE:}
   agendamentos:
