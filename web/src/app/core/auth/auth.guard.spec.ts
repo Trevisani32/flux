@@ -13,7 +13,7 @@ describe('guards de autenticação', () => {
   const sessao: SessaoResponse = {
     tokenAcesso: 'token-de-acesso',
     expiraEm: '2026-11-06T12:15:00Z',
-    usuario: { id: 1, nome: 'Dev', email: 'dev@flux.local' },
+    usuario: { id: 1, nome: 'Dev', email: 'dev@flux.local', demo: null },
   };
 
   let auth: AuthService;

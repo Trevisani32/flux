@@ -5,6 +5,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
+import {
+  introducaoDaDica,
+  motivoDoConfirmar,
+  motivoDoOrcamento,
+  motivoDaProjecao,
+  TEXTOS_DA_DEMO,
+} from '../../core/demo/textos-da-demo';
 import { AGORA } from '../../core/tempo/agora';
 import { Alerta } from '../../shared/alerta/alerta';
 import { CabecalhoPagina } from '../../shared/cabecalho-pagina/cabecalho-pagina';
@@ -34,7 +41,7 @@ import { FluxoDaOcorrencia } from '../recorrencias/fluxo-da-ocorrencia';
 import { LinhaDaOcorrencia } from '../recorrencias/linha-da-ocorrencia/linha-da-ocorrencia';
 import { AConfirmar, RecorrenciasService } from '../recorrencias/recorrencias.service';
 import { barraDoLimite, linhaDoInicio } from '../orcamento/apresentacao';
-import { OrcamentoService, ResumoDoOrcamento } from '../orcamento/orcamento.service';
+import { LinhaDoOrcamento, OrcamentoDoMes, OrcamentoService } from '../orcamento/orcamento.service';
 import { metaDaProximaFatura, proximasFaturas, tituloDaProximaFatura } from './proximas-faturas';
 
 /**
@@ -79,6 +86,8 @@ export class Inicio {
   readonly tituloDaProximaFatura = tituloDaProximaFatura;
   readonly metaDaProximaFatura = metaDaProximaFatura;
   readonly titulo = computed(() => `Olá, ${this.auth.usuario()?.nome ?? ''}`);
+  readonly textosDaDemo = TEXTOS_DA_DEMO;
+  readonly introducaoDaDica = introducaoDaDica;
   readonly hoje = dataPorExtenso(this.agora);
   readonly hojeIso = dataIsoNoFuso(this.agora);
   readonly contas = signal<ListaDeContas | null>(null);
@@ -90,7 +99,28 @@ export class Inicio {
   readonly aConfirmar = signal<AConfirmar | null>(null);
   /** Sem resposta ou erro, o aviso não aparece e o Início continua disponível. */
   readonly avisoDaProjecao = signal<AvisoDaProjecao | null>(null);
-  readonly orcamento = signal<ResumoDoOrcamento | null>(null);
+  readonly orcamento = signal<OrcamentoDoMes | null>(null);
+  private readonly dicaFechada = signal(false);
+  readonly dicaDaDemo = computed(() => {
+    const usuario = this.auth.usuario();
+    if (usuario === null || usuario.demo === null || this.dicaFechada()
+      || localStorage.getItem(chaveDaDica(usuario.id)) === '1') {
+      return null;
+    }
+    return usuario.demo;
+  });
+  readonly motivoDoOrcamento = computed(() => {
+    const orcamento = this.orcamento();
+    return motivoDoOrcamento(nomeQuePassou(orcamento?.categorias ?? []), orcamento?.mes ?? this.hojeIso.slice(0, 7));
+  });
+  readonly motivoDoConfirmar = computed(() => {
+    const atrasada = this.aConfirmar()?.ocorrencias.find((ocorrencia) => ocorrencia.atrasada);
+    return motivoDoConfirmar(atrasada?.descricao ?? null, atrasada?.data ?? null);
+  });
+  readonly motivoDaProjecao = computed(() => {
+    const conta = this.avisoDaProjecao()?.contas[0];
+    return motivoDaProjecao(conta?.contaNome ?? null, conta?.primeiroNegativo ?? null);
+  });
   readonly falhaAoCarregar = signal(false);
   private readonly categorias = signal<ListaDeCategorias | null>(null);
   readonly temInvestimento = computed(() => this.contas()?.ativas.some((conta) => conta.tipo === 'INVESTIMENTO') ?? false);
@@ -162,6 +192,15 @@ export class Inicio {
     });
   }
 
+  fecharDica(): void {
+    const usuario = this.auth.usuario();
+    if (usuario?.demo === null || usuario === null) {
+      return;
+    }
+    localStorage.setItem(chaveDaDica(usuario.id), '1');
+    this.dicaFechada.set(true);
+  }
+
   private carregar(): void {
     this.contasService.listar().subscribe({
       next: (lista) => this.contas.set(lista),
@@ -209,8 +248,27 @@ export class Inicio {
 
   private carregarOrcamento(): void {
     this.orcamentoService.doMes(null).subscribe({
-      next: (orcamento) => this.orcamento.set(orcamento.resumo),
+      next: (orcamento) => this.orcamento.set(orcamento),
       error: () => this.orcamento.set(null),
     });
   }
+}
+
+function chaveDaDica(usuarioId: number): string {
+  return `flux-dica-demo-${usuarioId}`;
+}
+
+function nomeQuePassou(categorias: readonly LinhaDoOrcamento[]): string | null {
+  for (const categoria of categorias) {
+    if ((categoria.passou ?? 0) > 0) {
+      return categoria.nome;
+    }
+  }
+  for (const categoria of categorias) {
+    const subcategoria = categoria.subcategorias.find((item) => (item.passou ?? 0) > 0);
+    if (subcategoria !== undefined) {
+      return subcategoria.nome;
+    }
+  }
+  return null;
 }

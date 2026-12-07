@@ -13,6 +13,7 @@ import { TrocarSenha } from './trocar-senha';
 describe('TrocarSenha', () => {
   const auth = {
     tokenAcesso: () => 'token-falso',
+    usuario: () => null,
     renovar: vi.fn(() => of(undefined)),
     limparSessao: vi.fn(),
   };

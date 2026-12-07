@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
@@ -7,6 +8,8 @@ import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AGORA } from '../../core/tempo/agora';
+import { AuthService } from '../../core/auth/auth.service';
+import { Usuario } from '../../core/auth/sessao';
 import { Cartao, ListaDeCartoes } from '../cartoes/cartoes.service';
 import { ListaDeCategorias } from '../categorias/categorias.service';
 import { Conta, ListaDeContas } from '../contas/contas.service';
@@ -28,6 +31,30 @@ const categorias: ListaDeCategorias = { despesas: { ativas: [], arquivadas: [] }
 /** Fatia 05c: o cartão de "Importar em". */
 const horizonte = { id: 5, nome: 'Cartão Horizonte' } as Cartao;
 const cartoes: ListaDeCartoes = { ativos: [horizonte], arquivados: [] };
+const exemploOfx = {
+  nome: 'extrato-aurora-dezembro.ofx',
+  formato: 'OFX' as const,
+  destino: 'CONTA' as const,
+  contaId: 1,
+  cartaoId: null,
+  destinoNome: 'Banco Aurora',
+  fatura: null,
+  inicio: '2026-12-01',
+  fim: '2026-12-02',
+  linhas: 9,
+};
+const exemploCsv = {
+  nome: 'fatura-sol-dezembro.csv',
+  formato: 'CSV' as const,
+  destino: 'CARTAO' as const,
+  contaId: null,
+  cartaoId: 5,
+  destinoNome: 'Cartão Sol',
+  fatura: '2026-12',
+  inicio: '2026-11-08',
+  fim: '2026-12-02',
+  linhas: 14,
+};
 
 /** Fatia 05c: a prévia de uma fatura (decisões 40 e 41): a sugerida, a anterior e a seguinte, e uma linha "Parcela 3/10". */
 const previaDaFatura: Previa = {
@@ -79,13 +106,20 @@ describe('Importacao', () => {
   });
 
   /** `parametros`: o atalho da URL ({ conta: '2' } ou, na Fatia 05c, { cartao: '5' }). */
-  function criar(conta: string | null = null, parametros: Record<string, string> = {}, listas = { contas, cartoes }) {
+  function criar(
+    conta: string | null = null,
+    parametros: Record<string, string> = {},
+    listas = { contas, cartoes },
+    demo: Usuario['demo'] = null,
+  ) {
+    const auth = { demo: signal<Usuario['demo']>(demo) };
     TestBed.configureTestingModule({
       imports: [Importacao],
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
         { provide: AGORA, useValue: () => new Date('2026-11-10T15:00:00Z') },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(conta === null ? parametros : { conta }) } } },
+        { provide: AuthService, useValue: auth },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -684,5 +718,123 @@ describe('Importacao', () => {
     const { elemento } = criar(null, {}, { contas: apenasCartoes, cartoes });
     const seletor = elemento.querySelector('#importacao-destino') as HTMLSelectElement;
     expect(Array.from(seletor.querySelectorAll('optgroup')).map((grupo) => grupo.label)).toEqual(['Cartões']);
+  });
+
+  it('na demo, o aviso e os exemplos; o comum não pede exemplos', () => {
+    const demo = criar(null, {}, { contas, cartoes }, { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' });
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos' }).flush([exemploOfx, exemploCsv]);
+    demo.fixture.detectChanges();
+    const opcoesDaDemo = demo.elemento.querySelector('.importacao__opcoes')!;
+    expect(opcoesDaDemo.classList.contains('importacao__opcoes--exemplos')).toBe(true);
+    expect(Array.from(opcoesDaDemo.querySelectorAll(':scope > section')).map((secao) => secao.getAttribute('aria-labelledby')))
+      .toEqual(['importacao-exemplos', 'importacao-nova']);
+    expect(demo.elemento.querySelector('.flux-alerta__titulo')?.textContent).toBe('Na demonstração, use os extratos de exemplo.');
+    expect(demo.elemento.querySelector('.flux-alerta__texto')?.textContent)
+      .toBe('Um extrato seu ficaria guardado aqui até a demo ser apagada.');
+    expect(demo.elemento.querySelector('#importacao-exemplos')?.textContent).toBe('Extratos de exemplo');
+    expect(demo.elemento.querySelector('.importacao__nota')?.textContent).toBe('Gerados agora, para esta demo.');
+    const nomes = Array.from(demo.elemento.querySelectorAll('.importacao__exemplo-textos b'))
+      .map((item) => item.textContent);
+    expect(nomes).toEqual(['extrato-aurora-dezembro.ofx', 'fatura-sol-dezembro.csv']);
+    const detalhes = Array.from(demo.elemento.querySelectorAll('.importacao__exemplo-textos span'))
+      .map((item) => item.textContent);
+    expect(detalhes).toEqual([
+      'Banco Aurora · OFX · 01/12 a 02/12 · 9 linhas',
+      'Cartão Sol · CSV · fatura de dezembro · 14 linhas',
+    ]);
+    const resumos = Array.from(demo.elemento.querySelectorAll('.importacao__exemplo-resumo'))
+      .map((item) => Array.from(item.querySelectorAll('li')).map((linha) => linha.textContent));
+    expect(resumos).toEqual([
+      [
+        '5 novas, categorizadas pelas regras',
+        '2 prováveis duplicadas: o freela e o mercado, já lançados à mão',
+        '1 liga à Conta de água atrasada',
+        '1 sem regra, para criar uma na hora',
+      ],
+      ['Lido pelo perfil de CSV já salvo', '2 parcelas e 1 estorno', 'O Spotify liga à prevista de hoje'],
+    ]);
+    const usar = Array.from(demo.elemento.querySelectorAll('button'))
+      .filter((botao) => botao.textContent?.trim() === 'Usar este exemplo');
+    expect(usar).toHaveLength(2);
+    expect(Array.from(demo.elemento.querySelectorAll('button')).filter((botao) => botao.textContent?.trim() === 'Baixar')).toHaveLength(2);
+    const criarUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:arquivo');
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    Array.from(demo.elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .find((botao) => botao.textContent?.trim() === 'Baixar')?.click();
+    const download = httpTesting.expectOne({
+      method: 'GET',
+      url: '/api/demo/exemplos/extrato-aurora-dezembro.ofx',
+    });
+    const arquivo = new Blob(['arquivo'], { type: 'application/x-ofx' });
+    download.flush(arquivo);
+    expect(criarUrl).toHaveBeenCalledOnce();
+    expect(criarUrl.mock.calls[0][0]).toBe(arquivo);
+    expect(clique).toHaveBeenCalledOnce();
+    expect((clique.mock.instances[0] as HTMLAnchorElement).download).toBe('extrato-aurora-dezembro.ofx');
+    criarUrl.mockRestore();
+    clique.mockRestore();
+    usar[0].click();
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos/extrato-aurora-dezembro.ofx' })
+      .error(new ProgressEvent('error'));
+    demo.fixture.detectChanges();
+    expect(demo.elemento.querySelector('.importacao__exemplos [role="alert"] .flux-alerta__titulo')?.textContent)
+      .toBe('Não foi possível abrir o exemplo. Tente novamente.');
+    TestBed.resetTestingModule();
+    const comum = criar();
+    httpTesting.expectNone('/api/demo/exemplos');
+    const opcoesDoComum = comum.elemento.querySelector('.importacao__opcoes')!;
+    expect(opcoesDoComum.classList.contains('importacao__opcoes--exemplos')).toBe(false);
+    expect(Array.from(opcoesDoComum.querySelectorAll(':scope > section')).map((secao) => secao.getAttribute('aria-labelledby')))
+      .toEqual(['importacao-nova']);
+    expect(comum.elemento.textContent).not.toContain('Na demonstração, use os extratos de exemplo.');
+    expect(comum.elemento.textContent).not.toContain('Extratos de exemplo');
+    expect(comum.elemento.querySelector('#importacao-exemplos')).toBeNull();
+    TestBed.resetTestingModule();
+    const falha = criar(null, {}, { contas, cartoes }, { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' });
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos' }).flush(null, { status: 500, statusText: 'Erro' });
+    falha.fixture.detectChanges();
+    expect(falha.elemento.querySelector('#importacao-exemplos')).toBeNull();
+  });
+
+  it('usar o exemplo lê o arquivo no destino dele', () => {
+    const demo = criar(null, {}, { contas, cartoes }, { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' });
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos' }).flush([exemploOfx]);
+    demo.fixture.detectChanges();
+    botao(demo.elemento, 'Usar este exemplo').click();
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos/extrato-aurora-dezembro.ofx' })
+      .flush(new Blob(['arquivo'], { type: 'application/x-ofx' }));
+    const contaPedido = httpTesting.expectOne({ method: 'POST', url: '/api/importacoes/previa' });
+    expect(contaPedido.request.body.get('arquivo').name).toBe('extrato-aurora-dezembro.ofx');
+    expect(contaPedido.request.body.get('contaId')).toBe('1');
+    contaPedido.flush(previa);
+    demo.fixture.detectChanges();
+    expect(demo.elemento.querySelector('h1')?.textContent).toBe('Revisar importação');
+    TestBed.resetTestingModule();
+    const cartao = criar(null, {}, { contas, cartoes }, { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' });
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos' }).flush([exemploCsv]);
+    cartao.fixture.detectChanges();
+    botao(cartao.elemento, 'Usar este exemplo').click();
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos/fatura-sol-dezembro.csv' })
+      .flush(new Blob(['arquivo'], { type: 'text/csv' }));
+    const cartaoPedido = httpTesting.expectOne({ method: 'POST', url: '/api/importacoes/previa' });
+    expect(cartaoPedido.request.body.get('arquivo').name).toBe('fatura-sol-dezembro.csv');
+    expect(cartaoPedido.request.body.get('cartaoId')).toBe('5');
+    expect(cartaoPedido.request.body.get('fatura')).toBe('2026-12');
+    cartaoPedido.flush(previaDaFatura);
+    cartao.fixture.detectChanges();
+    expect(cartao.elemento.querySelector('#importacao-fatura')).not.toBeNull();
+    expect(botao(cartao.elemento, 'Revisar').textContent?.trim()).toBe('Revisar');
+    TestBed.resetTestingModule();
+    const semDestino = criar(null, {}, { contas, cartoes }, { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' });
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos' }).flush([{ ...exemploOfx, contaId: null }]);
+    semDestino.fixture.detectChanges();
+    botao(semDestino.elemento, 'Usar este exemplo').click();
+    httpTesting.expectOne({ method: 'GET', url: '/api/demo/exemplos/extrato-aurora-dezembro.ofx' })
+      .flush(new Blob(['arquivo'], { type: 'application/x-ofx' }));
+    semDestino.fixture.detectChanges();
+    httpTesting.expectNone('/api/importacoes/previa');
+    expect(semDestino.elemento.querySelector('#importacao-arquivo-erro')?.textContent)
+      .toBe('Escolha a conta ou o cartão.');
+    expect((semDestino.elemento.querySelector('#importacao-destino') as HTMLSelectElement).value).toBe('');
   });
 });

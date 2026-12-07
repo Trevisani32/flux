@@ -20,8 +20,8 @@ describe('ExportarDadosDialogo', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    referencia = TestBed.inject(MatDialog).open<ExportarDadosDialogo, { formato: 'JSON' }, string>(ExportarDadosDialogo, {
-      data: { formato: 'JSON' },
+    referencia = TestBed.inject(MatDialog).open<ExportarDadosDialogo, { formato: 'JSON'; demo: boolean }, string>(ExportarDadosDialogo, {
+      data: { formato: 'JSON', demo: false },
     });
     TestBed.tick();
   });
@@ -32,15 +32,15 @@ describe('ExportarDadosDialogo', () => {
   });
 
   function painel(): HTMLElement {
-    return document.querySelector('.mat-mdc-dialog-container') as HTMLElement;
+    return Array.from(document.querySelectorAll('.mat-mdc-dialog-container')).at(-1) as HTMLElement;
   }
 
   it('mostra o nome do arquivo de hoje e o botão desligado sem senha', () => {
     expect(painel().textContent).toContain('flux-dados-2026-11-24.json');
     expect(painel().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
     referencia.close();
-    const csv = TestBed.inject(MatDialog).open<ExportarDadosDialogo, { formato: 'CSV' }, string>(ExportarDadosDialogo, {
-      data: { formato: 'CSV' },
+    const csv = TestBed.inject(MatDialog).open<ExportarDadosDialogo, { formato: 'CSV'; demo: boolean }, string>(ExportarDadosDialogo, {
+      data: { formato: 'CSV', demo: false },
     });
     TestBed.tick();
     expect(csv.componentInstance.nome).toBe('flux-lancamentos-2026-11-24.csv');
@@ -97,5 +97,36 @@ describe('ExportarDadosDialogo', () => {
     expect(botao?.textContent).toContain('Baixando…');
     expect(botao?.disabled).toBe(true);
     http.expectOne('/api/minha-conta/exportacao').flush(new Blob(['{}']));
+  });
+
+  it('na demo, sem senha, Baixar ligado e senhaAtual nulo', () => {
+    referencia.close();
+    const demo = TestBed.inject(MatDialog).open<ExportarDadosDialogo, { formato: 'JSON'; demo: boolean }, string>(ExportarDadosDialogo, {
+      autoFocus: 'first-heading',
+      data: { formato: 'JSON', demo: true },
+    });
+    TestBed.tick();
+    const elemento = painel();
+    expect(elemento.querySelector('input')).toBeNull();
+    expect(elemento.querySelector('.exportar__texto')?.textContent?.replace(/\s+/g, ' ').trim())
+      .toBe('Na demonstração, o download não pede senha: os dados são fictícios. Arquivo: flux-dados-2026-11-24.json.');
+    const botao = elemento.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(botao?.disabled).toBe(false);
+    const criarUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:arquivo');
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const fechar = vi.spyOn(demo, 'close');
+    botao?.click();
+    const pedido = http.expectOne({ method: 'POST', url: '/api/minha-conta/exportacao' });
+    expect(pedido.request.body).toEqual({ formato: 'JSON', senhaAtual: null });
+    const arquivo = new Blob(['{}']);
+    pedido.flush(arquivo);
+    expect(criarUrl).toHaveBeenCalledOnce();
+    expect(criarUrl.mock.calls[0][0]).toBe(arquivo);
+    expect(clique).toHaveBeenCalledOnce();
+    expect((clique.mock.instances[0] as HTMLAnchorElement).download).toBe('flux-dados-2026-11-24.json');
+    expect(fechar).toHaveBeenCalledWith('flux-dados-2026-11-24.json');
+    criarUrl.mockRestore();
+    clique.mockRestore();
+    demo.close();
   });
 });

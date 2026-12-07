@@ -26,7 +26,50 @@
             <a mat-flat-button routerLink="/contas" [queryParams]="{ nova: 'conta' }">Cadastrar conta</a>
           </app-estado-vazio>
         } @else {
-          <section class="flux-card importacao__nova" aria-labelledby="importacao-nova">
+          @if (demonstracao()) {
+            <app-alerta tipo="info" icone="info" [titulo]="textosDaDemo.importacao.aviso">
+              <p class="flux-alerta__texto">{{ textosDaDemo.importacao.avisoTexto }}</p>
+            </app-alerta>
+          }
+          <div class="importacao__opcoes" [class.importacao__opcoes--exemplos]="exemplos() !== null">
+            @if (exemplos(); as exemplos) {
+              <section class="flux-card importacao__exemplos" aria-labelledby="importacao-exemplos">
+                <div class="importacao__cabecalho-card">
+                  <div>
+                    <h2 id="importacao-exemplos" class="importacao__titulo">{{ textosDaDemo.importacao.titulo }}</h2>
+                    <p class="importacao__nota">{{ textosDaDemo.importacao.subtitulo }}</p>
+                  </div>
+                </div>
+                @for (exemplo of exemplos; track exemplo.nome) {
+                  <div class="importacao__exemplo">
+                    <div class="importacao__exemplo-textos">
+                      <b>{{ exemplo.nome }}</b>
+                      <span>{{ linhaDoExemplo(exemplo) }}</span>
+                    </div>
+                    <ul class="importacao__exemplo-resumo">
+                      @for (
+                        linha of exemplo.formato === 'OFX'
+                          ? textosDaDemo.importacao.resumoOfx
+                          : textosDaDemo.importacao.resumoCsv;
+                        track linha
+                      ) {
+                        <li>{{ linha }}</li>
+                      }
+                    </ul>
+                    <div class="importacao__exemplo-acoes">
+                      <button mat-stroked-button type="button" (click)="usarExemplo(exemplo)">
+                        {{ textosDaDemo.importacao.usar }}
+                      </button>
+                      <button mat-button type="button" (click)="baixarExemplo(exemplo)">{{ textosDaDemo.importacao.baixar }}</button>
+                    </div>
+                  </div>
+                }
+                @if (falhaDoExemplo()) {
+                  <app-alerta tipo="erro" icone="alerta" [titulo]="textosDaDemo.importacao.falha" />
+                }
+              </section>
+            }
+            <section class="flux-card importacao__nova" aria-labelledby="importacao-nova">
             <div class="importacao__cabecalho-card">
               <h2 class="importacao__titulo" id="importacao-nova">Nova importação</h2>
               <ng-container [ngTemplateOutlet]="indicadorDePassos" />
@@ -109,6 +152,7 @@
               </div>
             }
           </section>
+          </div>
         }
       }
       @case ('perfil') {

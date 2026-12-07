@@ -61,7 +61,7 @@ export class ExportacaoService {
   private readonly http = inject(HttpClient);
 
   /** O token fica só na memória: o arquivo vem por este pedido, nunca por um <a href> para a API. */
-  baixar(formato: FormatoDaExportacao, senhaAtual: string, nomePadrao: string): Observable<ArquivoBaixado> {
+  baixar(formato: FormatoDaExportacao, senhaAtual: string | null, nomePadrao: string): Observable<ArquivoBaixado> {
     return this.http.post('/api/minha-conta/exportacao', { formato, senhaAtual }, { observe: 'response', responseType: 'blob' }).pipe(
       map((resposta: HttpResponse<Blob>) => ({
         nome: nomeDoCabecalho(resposta.headers.get('Content-Disposition'), nomePadrao),

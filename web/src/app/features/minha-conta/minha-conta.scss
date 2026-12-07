@@ -18,6 +18,42 @@
   gap: 2px;
 }
 
+.minha-conta__demo {
+  gap: var(--flux-espaco-4);
+}
+
+.minha-conta__dados-demo {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.minha-conta__dados-demo div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--flux-espaco-3);
+}
+
+.minha-conta__dados-demo dt {
+  color: var(--flux-texto-3);
+  font-size: 13px;
+}
+
+.minha-conta__dados-demo dd {
+  margin: 0 0 0 auto;
+  color: var(--flux-texto);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.minha-conta section[aria-labelledby="minha-conta-email"] > .flux-pilula,
+.minha-conta section[aria-labelledby="minha-conta-senha"] > .flux-pilula {
+  align-self: flex-start;
+}
+
 .minha-conta__titulo {
   display: flex;
   align-items: center;

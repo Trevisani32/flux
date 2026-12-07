@@ -1,0 +1,55 @@
+.entrar-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--flux-espaco-3);
+  padding: var(--flux-espaco-4);
+  border: 1px solid rgba(var(--flux-ouro-rgb), 0.55);
+  border-radius: var(--flux-raio-card);
+  background: var(--flux-card);
+}
+
+.entrar-demo h2 {
+  font: var(--flux-fonte-titulo-card);
+}
+
+.entrar-demo p {
+  color: var(--flux-texto-2);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.entrar-demo__preparando {
+  padding: 0 var(--flux-espaco-1);
+}
+
+.entrar-demo__termos {
+  font-size: 12px !important;
+  line-height: 18px !important;
+}
+
+.entrar-demo__termos a {
+  color: var(--flux-ouro-texto);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.entrar-demo__termos a:hover {
+  text-decoration: underline;
+}
+
+.entrar-demo__separador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--flux-texto-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.entrar-demo__separador::before,
+.entrar-demo__separador::after {
+  content: '';
+  height: 1px;
+  flex: 1 1 auto;
+  background: var(--flux-borda);
+}

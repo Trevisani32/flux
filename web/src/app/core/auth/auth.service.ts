@@ -13,6 +13,7 @@ export class AuthService {
 
   readonly usuario: Signal<Usuario | null> = this.usuarioInterno.asReadonly();
   readonly autenticado: Signal<boolean> = computed(() => this.tokenInterno() !== null);
+  readonly demo = computed(() => this.usuarioInterno()?.demo ?? null);
   private readonly http = inject(HttpClient);
 
   tokenAcesso(): string | null {
@@ -22,6 +23,20 @@ export class AuthService {
   entrar(email: string, senha: string): Observable<void> {
     return this.http.post<SessaoResponse>('/api/auth/entrar', { email, senha }).pipe(
       tap((sessao) => this.guardarSessao(sessao)),
+      map(() => undefined),
+    );
+  }
+
+  entrarComoDemo(): Observable<void> {
+    return this.http.post<SessaoResponse>('/api/auth/demo', {}).pipe(
+      tap((sessao) => this.guardarSessao(sessao)),
+      map(() => undefined),
+    );
+  }
+
+  encerrarDemo(): Observable<void> {
+    return this.http.post('/api/demo/encerrar', null).pipe(
+      tap(() => this.limparSessao()),
       map(() => undefined),
     );
   }

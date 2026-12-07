@@ -12,7 +12,7 @@ describe('authInterceptor', () => {
   const sessaoInicial: SessaoResponse = {
     tokenAcesso: 'token-inicial',
     expiraEm: '2026-11-06T12:15:00Z',
-    usuario: { id: 1, nome: 'Dev', email: 'dev@flux.local' },
+    usuario: { id: 1, nome: 'Dev', email: 'dev@flux.local', demo: null },
   };
   const sessaoRenovada: SessaoResponse = {
     ...sessaoInicial,
@@ -107,6 +107,21 @@ describe('authInterceptor', () => {
     expect(navegar).toHaveBeenCalledWith(['/entrar'], { queryParams: { retorno: router.url } });
   });
 
+  it('mantém o retorno do usuário comum quando duas requisições falham na mesma renovação', () => {
+    prepararSessao();
+
+    TestBed.inject(HttpClient).get('/api/contas').subscribe({ error: () => undefined });
+    TestBed.inject(HttpClient).get('/api/categorias').subscribe({ error: () => undefined });
+    httpTesting.expectOne('/api/contas').flush(null, { status: 401, statusText: 'Não autorizado' });
+    httpTesting.expectOne('/api/categorias').flush(null, { status: 401, statusText: 'Não autorizado' });
+    httpTesting.expectOne('/api/auth/renovar').flush(null, { status: 401, statusText: 'Não autorizado' });
+
+    expect(navegar.mock.calls).toEqual([
+      [['/entrar'], { queryParams: { retorno: router.url } }],
+      [['/entrar'], { queryParams: { retorno: router.url } }],
+    ]);
+  });
+
   it('não renova novamente uma requisição repetida que recebe 401', () => {
     prepararSessao();
 
@@ -116,5 +131,53 @@ describe('authInterceptor', () => {
     httpTesting.expectOne('/api/usuarios/me').flush(null, { status: 401, statusText: 'Não autorizado' });
 
     httpTesting.expectNone('/api/auth/renovar');
+  });
+
+  it('quando a renovação da demo falha, vai ao Entrar com o aviso de que terminou', () => {
+    const visitante: SessaoResponse = {
+      tokenAcesso: 'token-demo',
+      expiraEm: '2026-12-02T18:55:00Z',
+      usuario: {
+        id: 7,
+        nome: 'Visitante',
+        email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+        demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+      },
+    };
+    auth.entrarComoDemo().subscribe();
+    httpTesting.expectOne('/api/auth/demo').flush(visitante);
+    TestBed.inject(HttpClient).get('/api/contas').subscribe({ error: () => undefined });
+    httpTesting.expectOne('/api/contas').flush(null, { status: 401, statusText: 'Não autorizado' });
+    httpTesting.expectOne('/api/auth/renovar').flush(null, { status: 401, statusText: 'Não autorizado' });
+    expect(auth.usuario()).toBeNull();
+    expect(navegar.mock.calls).toEqual([[['/entrar'], { state: { aviso: 'demo-terminou' } }]]);
+  });
+
+  it('o pedido da demo que falha depois da sessão limpa também leva o aviso, sem o retorno', () => {
+    const visitante: SessaoResponse = {
+      tokenAcesso: 'token-demo',
+      expiraEm: '2026-12-02T18:55:00Z',
+      usuario: {
+        id: 7,
+        nome: 'Visitante',
+        email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+        demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+      },
+    };
+    auth.entrarComoDemo().subscribe();
+    httpTesting.expectOne('/api/auth/demo').flush(visitante);
+    TestBed.inject(HttpClient).get('/api/contas').subscribe({ error: () => undefined });
+    TestBed.inject(HttpClient).get('/api/categorias').subscribe({ error: () => undefined });
+    httpTesting.expectOne('/api/contas').flush(null, { status: 401, statusText: 'Não autorizado' });
+    httpTesting.expectOne('/api/auth/renovar').flush(null, { status: 401, statusText: 'Não autorizado' });
+    expect(auth.usuario()).toBeNull();
+
+    httpTesting.expectOne('/api/categorias').flush(null, { status: 401, statusText: 'Não autorizado' });
+    httpTesting.expectOne('/api/auth/renovar').flush(null, { status: 401, statusText: 'Não autorizado' });
+
+    expect(navegar.mock.calls).toEqual([
+      [['/entrar'], { state: { aviso: 'demo-terminou' } }],
+      [['/entrar'], { state: { aviso: 'demo-terminou' } }],
+    ]);
   });
 });

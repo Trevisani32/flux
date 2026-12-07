@@ -5,6 +5,43 @@
   }
 </app-cabecalho-pagina>
 <div class="flux-conteudo">
+  @if (dicaDaDemo(); as demo) {
+    <section class="flux-card dica-da-demo" aria-labelledby="dica-da-demo-titulo">
+      <div class="dica-da-demo__cabecalho">
+        <h2 id="dica-da-demo-titulo">{{ textosDaDemo.dica.titulo }}</h2>
+        <button
+          mat-button
+          type="button"
+          class="flux-link"
+          [attr.aria-label]="textosDaDemo.dica.fechar"
+          (click)="fecharDica()"
+        >Fechar</button>
+      </div>
+      <p class="dica-da-demo__introducao">{{ introducaoDaDica(demo.criadaEm) }}</p>
+      <div class="dica-da-demo__itens">
+        <article>
+          <b>{{ textosDaDemo.dica.orcamento }}</b>
+          <p>{{ motivoDoOrcamento() }}</p>
+          <a routerLink="/orcamento">{{ textosDaDemo.dica.orcamentoLink }}</a>
+        </article>
+        <article>
+          <b>{{ textosDaDemo.dica.importacao }}</b>
+          <p>{{ textosDaDemo.dica.importacaoMotivo }}</p>
+          <a routerLink="/importacao">{{ textosDaDemo.dica.importacaoLink }}</a>
+        </article>
+        <article>
+          <b>{{ textosDaDemo.dica.confirmar }}</b>
+          <p>{{ motivoDoConfirmar() }}</p>
+          <a routerLink="/recorrencias">{{ textosDaDemo.dica.confirmarLink }}</a>
+        </article>
+        <article>
+          <b>{{ textosDaDemo.dica.projecao }}</b>
+          <p>{{ motivoDaProjecao() }}</p>
+          <a routerLink="/projecao">{{ textosDaDemo.dica.projecaoLink }}</a>
+        </article>
+      </div>
+    </section>
+  }
   @if (falhaAoCarregar()) {
     <app-alerta tipo="erro" icone="alerta" titulo="Não foi possível carregar o saldo das contas." />
   } @else if (contas(); as lista) {
@@ -58,7 +95,7 @@
               <div><span class="inicio-mes__rotulo">Entradas · {{ mes.totais.quantidadeEntradas }}</span><app-valor [valor]="mes.totais.entradas" /></div>
               <div><span class="inicio-mes__rotulo">Saídas · {{ mes.totais.quantidadeSaidas }}</span><app-valor [valor]="mes.totais.saidas" /></div>
             </div>
-            @if (orcamento(); as resumo) {
+            @if (orcamento()?.resumo; as resumo) {
               @let desktop = linhaDoInicio(resumo, false);
               @let celular = linhaDoInicio(resumo, true);
               @let barra = barraDoLimite(resumo.gasto, 0, resumo.orcado);

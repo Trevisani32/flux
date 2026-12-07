@@ -64,7 +64,7 @@ describe('Inicio', () => {
                  aConfirmar: () => Observable<AConfirmar> = () => of({ ate: '2026-11-13', recorrencias: 0, ocorrencias: [] }),
                  aviso: () => Observable<AvisoDaProjecao> = () => of({ contas: [] }),
                  orcamento: () => Observable<OrcamentoDoMes> = () => of(DEZEMBRO_VAZIO)) {
-    const auth = { usuario: signal<Usuario | null>({ id: 1, nome: 'Dev', email: 'dev@flux.local' }) };
+    const auth = { usuario: signal<Usuario | null>({ id: 1, nome: 'Dev', email: 'dev@flux.local', demo: null }) };
     const restaurado = new Subject<void>();
     const mudou = new Subject<void>();
     const lancamentos = { listar: vi.fn(() => of(mes)), ultimos: vi.fn(() => of(ultimos)), ultimaConta: null,
@@ -90,7 +90,7 @@ describe('Inicio', () => {
     });
     const fixture = TestBed.createComponent(Inicio);
     fixture.detectChanges();
-    return { elemento: fixture.nativeElement as HTMLElement, lancamentos, dialogo, fechamento, restaurado };
+    return { elemento: fixture.nativeElement as HTMLElement, lancamentos, dialogo, fechamento, restaurado, auth, fixture };
   }
 
   function textos(elemento: HTMLElement, seletor: string): string[] {
@@ -378,5 +378,157 @@ describe('Inicio', () => {
       () => throwError(() => new HttpErrorResponse({ status: 500 })),
     );
     expect(erro.elemento.querySelector('.inicio-aviso-projecao')).toBeNull();
+  });
+
+  it('na demo, a dica com os motivos dos dados', () => {
+    localStorage.clear();
+    const orcamentoDaDemo = {
+      ...DEZEMBRO_VAZIO,
+      mes: '2026-12',
+      categorias: [{ nome: 'Alimentação', passou: 0, subcategorias: [{ nome: 'Delivery', passou: 12.3, subcategorias: [] }] }],
+    } as unknown as OrcamentoDoMes;
+    const { elemento, auth, fixture } = criar(
+      () => of(comContas),
+      novembro,
+      [padaria],
+      () => of(comCartao),
+      () => of({
+        ate: '2026-12-09',
+        recorrencias: 2,
+        ocorrencias: [{
+          recorrenciaId: 3,
+          periodo: '2026-11',
+          data: '2026-11-29',
+          dataNaLista: null,
+          descricao: 'Conta de água Fictícia',
+          tipo: 'DESPESA',
+          valor: -148.2,
+          valorPrevisto: -148.2,
+          valorVaria: false,
+          contaId: 1,
+          contaNome: 'Banco Aurora',
+          cartaoId: null,
+          cartaoNome: null,
+          cartaoCor: null,
+          categoriaId: 1,
+          categoriaNome: 'Moradia',
+          categoriaMaeNome: null,
+          atrasada: true,
+          visivelAte: null,
+        }],
+      } satisfies AConfirmar),
+      () => of({
+        contas: [{
+          contaId: 1,
+          contaNome: 'Banco Aurora',
+          hoje: 3700,
+          primeiroNegativo: '2027-01-04',
+          menor: -500,
+          diaDoMenor: '2027-01-05',
+        }],
+      } as AvisoDaProjecao),
+      () => of(orcamentoDaDemo),
+    );
+    auth.usuario.set({
+      id: 7,
+      nome: 'Visitante',
+      email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+      demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+    });
+    fixture.detectChanges();
+    const card = elemento.querySelector('.dica-da-demo') as HTMLElement;
+    expect(elemento.querySelector('.flux-conteudo > .flux-card')?.classList.contains('dica-da-demo')).toBe(true);
+    expect(card.querySelector('h2')?.textContent).toBe('Por onde começar');
+    expect(card.querySelector('button')?.getAttribute('aria-label')).toBe('Fechar a dica');
+    expect(card.querySelector('.dica-da-demo__introducao')?.textContent)
+      .toBe('12 meses de dados fictícios, de dezembro de 2025 até hoje. Experimente:');
+    expect(Array.from(card.querySelectorAll('article b')).map((item) => item.textContent)).toEqual([
+      'Orçamento',
+      'Importação',
+      'A confirmar',
+      'Projeção',
+    ]);
+    expect(Array.from(card.querySelectorAll('article p')).map((item) => item.textContent)).toEqual([
+      'Delivery passou do limite em dezembro.',
+      'Use o extrato de exemplo: as regras categorizam e uma linha confirma a conta de água.',
+      'Conta de água Fictícia está atrasada desde 29/11.',
+      'Banco Aurora fica negativo em 04/01.',
+    ]);
+    expect(Array.from(card.querySelectorAll('article a')).map((item) => item.textContent)).toEqual([
+      'Ver orçamento',
+      'Usar o exemplo',
+      'Ver a confirmar',
+      'Ver projeção',
+    ]);
+    expect(Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href')))
+      .toEqual(['/orcamento', '/importacao', '/recorrencias', '/projecao']);
+  });
+
+  it('sem dado, os textos gerais; fechar grava a chave; o comum não vê a dica', () => {
+    localStorage.clear();
+    const { elemento, auth, fixture } = criar(() => of(comContas));
+    auth.usuario.set({
+      id: 7,
+      nome: 'Visitante',
+      email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+      demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+    });
+    fixture.detectChanges();
+    expect(Array.from(elemento.querySelectorAll('.dica-da-demo article p')).map((motivo) => motivo.textContent)).toEqual([
+      'Veja o gasto do mês contra os limites.',
+      'Use o extrato de exemplo: as regras categorizam e uma linha confirma a conta de água.',
+      'Confirme o que vence nos próximos dias.',
+      'Veja o saldo previsto dos próximos meses.',
+    ]);
+    (elemento.querySelector('.dica-da-demo button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(elemento.querySelector('.dica-da-demo')).toBeNull();
+    expect(localStorage.getItem('flux-dica-demo-7')).toBe('1');
+    TestBed.resetTestingModule();
+    const recriada = criar(() => of(comContas));
+    recriada.auth.usuario.set({
+      id: 7,
+      nome: 'Visitante',
+      email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+      demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+    });
+    recriada.fixture.detectChanges();
+    expect(recriada.elemento.querySelector('.dica-da-demo')).toBeNull();
+    localStorage.clear();
+    TestBed.resetTestingModule();
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const comum = criar(() => of(comContas));
+    expect(comum.elemento.querySelector('.dica-da-demo')).toBeNull();
+    expect(localStorage.length).toBe(0);
+    expect(getItem).not.toHaveBeenCalled();
+    getItem.mockRestore();
+  });
+
+  it('prioriza uma linha que passou antes de qualquer subcategoria', () => {
+    const orcamento = {
+      ...DEZEMBRO_VAZIO,
+      mes: '2026-12',
+      categorias: [
+        { nome: 'Alimentação', passou: 0, subcategorias: [{ nome: 'Delivery', passou: 12.3, subcategorias: [] }] },
+        { nome: 'Transporte', passou: 50, subcategorias: [] },
+      ],
+    } as unknown as OrcamentoDoMes;
+    const { elemento, auth, fixture } = criar(
+      () => of(comContas),
+      novembro,
+      [padaria],
+      () => of(comCartao),
+      () => of({ ate: '2026-12-09', recorrencias: 0, ocorrencias: [] }),
+      () => of({ contas: [] }),
+      () => of(orcamento),
+    );
+    auth.usuario.set({
+      id: 7,
+      nome: 'Visitante',
+      email: 'demo-0a1b2c3d4e5f6a7b@demo.invalid',
+      demo: { criadaEm: '2026-12-02T18:40:00Z', expiraEm: '2026-12-03T18:40:00Z' },
+    });
+    fixture.detectChanges();
+    expect(elemento.querySelector('.dica-da-demo article p')?.textContent).toBe('Transporte passou do limite em dezembro.');
   });
 });

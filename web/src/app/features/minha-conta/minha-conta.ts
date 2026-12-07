@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,6 +6,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { abrirCriarConta, abrirEncerrar } from '../../core/demo/dialogos-da-demo';
+import { dataDaDemo, TEXTOS_DA_DEMO } from '../../core/demo/textos-da-demo';
+import { ConfiguracaoService } from '../../core/configuracao/configuracao.service';
 import { Alerta } from '../../shared/alerta/alerta';
 import { CabecalhoPagina } from '../../shared/cabecalho-pagina/cabecalho-pagina';
 import { dataDaVersao, dataHoraCurta } from '../../shared/datas/data-hora';
@@ -33,7 +36,11 @@ export class MinhaConta {
 
   readonly dataHoraCurta = dataHoraCurta;
   readonly dataDaVersao = dataDaVersao;
+  readonly dataDaDemo = dataDaDemo;
+  readonly textosDaDemo = TEXTOS_DA_DEMO;
+  readonly cadastroPublico = inject(ConfiguracaoService).cadastroPublico;
   readonly conta = signal<Conta | null>(null);
+  readonly demo = computed(() => this.conta()?.demo ?? null);
   readonly falhaAoCarregar = signal(false);
   readonly salvandoNome = signal(false);
   readonly erroNomeEnvio = signal<string | null>(null);
@@ -130,9 +137,10 @@ export class MinhaConta {
   }
 
   abrirExportacao(formato: FormatoDaExportacao): void {
-    this.dialogo.open<ExportarDadosDialogo, { formato: FormatoDaExportacao }, string>(ExportarDadosDialogo, {
-      data: { formato },
-      autoFocus: '#exportar-dados-senha',
+    const demo = this.demo() !== null;
+    this.dialogo.open<ExportarDadosDialogo, { formato: FormatoDaExportacao; demo: boolean }, string>(ExportarDadosDialogo, {
+      data: { formato, demo },
+      autoFocus: demo ? 'first-heading' : '#exportar-dados-senha',
       width: '460px',
       maxWidth: 'calc(100vw - 32px)',
     }).afterClosed().subscribe((nome) => {
@@ -144,6 +152,22 @@ export class MinhaConta {
 
   alternarSenha(): void {
     this.senhaVisivel.update((visivel) => !visivel);
+  }
+
+  encerrarDemo(): void {
+    abrirEncerrar(this.dialogo, this.auth).subscribe((encerrada) => {
+      if (encerrada === true) {
+        void this.router.navigate(['/entrar'], { state: { aviso: 'demo-encerrada' } });
+      }
+    });
+  }
+
+  criarConta(): void {
+    abrirCriarConta(this.dialogo, this.auth).subscribe((encerrada) => {
+      if (encerrada === true) {
+        void this.router.navigateByUrl('/criar-conta');
+      }
+    });
   }
 
   erroNome(): string | null {
@@ -178,6 +202,6 @@ export class MinhaConta {
 
   private aplicar(conta: Conta): void {
     this.conta.set(conta);
-    this.auth.atualizarUsuario({ id: conta.id, nome: conta.nome, email: conta.email });
+    this.auth.atualizarUsuario({ id: conta.id, nome: conta.nome, email: conta.email, demo: conta.demo });
   }
 }

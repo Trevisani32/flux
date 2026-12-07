@@ -4,6 +4,72 @@
   gap: var(--flux-espaco-4);
 }
 
+.dica-da-demo {
+  gap: var(--flux-espaco-4);
+  margin-bottom: var(--flux-espaco-4);
+}
+
+.dica-da-demo__cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--flux-espaco-3);
+}
+
+.dica-da-demo__cabecalho h2 {
+  font: var(--flux-fonte-titulo-card);
+}
+
+.dica-da-demo button.flux-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--flux-ouro-texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dica-da-demo__introducao {
+  color: var(--flux-texto-2);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.dica-da-demo__itens {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--flux-espaco-4);
+}
+
+.dica-da-demo__itens article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dica-da-demo__itens p {
+  min-height: 42px;
+  color: var(--flux-texto-2);
+  font-size: 13px;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+
+.dica-da-demo__itens a {
+  color: var(--flux-ouro-texto);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dica-da-demo__itens a:hover,
+.dica-da-demo button.flux-link:hover {
+  text-decoration: underline;
+}
+
 .inicio-contas__lista {
   gap: 10px;
 }
@@ -163,6 +229,12 @@
   }
 }
 
+@media (max-width: 1199.98px) {
+  .dica-da-demo__itens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 959.98px) {
   .inicio-mes__acoes {
     gap: 10px;
@@ -174,5 +246,15 @@
 
   .inicio-confirmar__a-mais {
     display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .dica-da-demo__itens {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dica-da-demo__itens p {
+    min-height: 0;
   }
 }

@@ -1,0 +1,48 @@
+:host {
+  display: block;
+  position: sticky;
+  top: 60px;
+  z-index: 1;
+}
+
+:host.faixa-da-demo--desktop {
+  top: 0;
+}
+
+.faixa-da-demo {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: var(--flux-espaco-3);
+  min-width: 0;
+  padding: 0 var(--flux-margem);
+  border-bottom: 1px solid var(--flux-ouro);
+  background: var(--flux-escuro-fundo);
+  color: var(--flux-escuro-texto);
+  font-size: 13px;
+}
+
+.faixa-da-demo--desktop {
+  height: 44px;
+}
+
+.faixa-da-demo__texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faixa-da-demo--desktop .faixa-da-demo__texto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 17px;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.faixa-da-demo button {
+  flex: none;
+  min-height: 32px;
+}
