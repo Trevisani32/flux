@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -33,6 +34,9 @@ class OrdemDasTravasIT extends IntegracaoBase {
 
     @Autowired
     private TransactionTemplate transacao;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Test
     void confirmarEnquantoChegaUmLinkNovoNaoDaDeadlock() throws Exception {
@@ -67,6 +71,39 @@ class OrdemDasTravasIT extends IntegracaoBase {
         pedido.get(15, TimeUnit.SECONDS);
 
         assertThat(resposta).hasStatus(422).bodyJson().extractingPath("codigo").isEqualTo("LINK_INVALIDO");
+    }
+
+    @Test
+    void trocarOEmailEnquantoASenhaMudaConfereASenhaNova() throws Exception {
+        UsuarioDeTeste usuario = usuariosDeTeste.criar();
+        String outraSenha = passwordEncoder.encode("outra-senha-de-teste-789");
+        // A transação do teste faz o papel da redefinição de senha: trava o usuário e troca o hash; o pedido de troca de
+        // e-mail com a senha antiga fica preso na trava e, ao entrar, tem de ver o hash novo.
+        CompletableFuture<Void> redefinicao = segurarOUsuarioE(usuario.id(),
+                () -> jdbc.update("update usuarios set senha_hash = ? where id = ?", outraSenha, usuario.id()));
+        MvcTestResult resposta = api.post(usuario, "/api/usuarios/me/email",
+                "{\"novoEmail\":\"novo-" + UUID.randomUUID() + "@teste.local\",\"senhaAtual\":\"" + usuario.senha() + "\"}");
+        redefinicao.get(15, TimeUnit.SECONDS);
+
+        assertThat(resposta).hasStatus(422).bodyJson().extractingPath("detail").isEqualTo("Senha atual incorreta.");
+    }
+
+    /** Trava o usuário, faz a mudança, espera outra sessão ficar presa numa trava e confirma. */
+    private CompletableFuture<Void> segurarOUsuarioE(Long usuarioId, Runnable mudanca) throws InterruptedException {
+        CountDownLatch usuarioTravado = new CountDownLatch(1);
+        CompletableFuture<Void> transacaoDoTeste = CompletableFuture.runAsync(() -> transacao.executeWithoutResult(status -> {
+            jdbc.queryForObject("select id from usuarios where id = ? for update", Long.class, usuarioId);
+            mudanca.run();
+            usuarioTravado.countDown();
+            Awaitility.await().atMost(Duration.ofSeconds(10)).pollInSameThread().pollInterval(Duration.ofMillis(20))
+                    .until(() -> {
+                        jdbc.execute("select pg_stat_clear_snapshot()");
+                        return jdbc.queryForObject("select count(*) from pg_stat_activity where pid <> pg_backend_pid() "
+                                + "and datname = current_database() and wait_event_type = 'Lock'", Integer.class) > 0;
+                    });
+        }));
+        assertThat(usuarioTravado.await(10, TimeUnit.SECONDS)).isTrue();
+        return transacaoDoTeste;
     }
 
     /** Trava o usuário, espera outra sessão ficar presa numa trava e invalida os links pendentes. */

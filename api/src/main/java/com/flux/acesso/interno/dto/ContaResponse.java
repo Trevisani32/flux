@@ -4,7 +4,7 @@ import java.time.Instant;
 
 /** GET /api/usuarios/me. trocaDeEmailPendente e termos podem ser null. */
 public record ContaResponse(Long id, String nome, String email, TrocaDeEmailPendente trocaDeEmailPendente,
-                            TermosAceitos termos) {
+                            TermosAceitos termos, UsuarioResponse.Demo demo) {
 
     public record TrocaDeEmailPendente(String email, Instant expiraEm) {
     }

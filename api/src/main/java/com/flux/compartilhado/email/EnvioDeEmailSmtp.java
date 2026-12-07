@@ -1,6 +1,7 @@
 package com.flux.compartilhado.email;
 
 import java.io.UnsupportedEncodingException;
+import java.util.Locale;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -25,6 +26,11 @@ public class EnvioDeEmailSmtp implements EnvioDeEmail {
 
     @Override
     public void enviar(MensagemDeEmail mensagem) {
+        // Fatia 08a (decisão 8): o domínio .invalid (RFC 6761) nunca existe; é o do usuário demo.
+        if (mensagem.para().strip().toLowerCase(Locale.ROOT).endsWith(".invalid")) {
+            LOGGER.warn("E-mail não enviado: destinatário de demonstração.");
+            return;
+        }
         MimeMessage mime = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");

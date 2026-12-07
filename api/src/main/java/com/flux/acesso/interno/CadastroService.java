@@ -115,7 +115,8 @@ public class CadastroService {
     public void esqueciASenha(String email, String ip) {
         String emailNormalizado = UsuarioService.normalizarEmail(email);
         limites.esqueciASenha(ip, emailNormalizado);
-        usuarioRepository.findByEmail(emailNormalizado)
+        // Fatia 08a: a demonstração não tem senha a redefinir, e o e-mail dela não existe.
+        usuarioRepository.findByEmail(emailNormalizado).filter(usuario -> !usuario.demo())
                 .ifPresent(usuario -> tokensDeEmail.criar(usuario.getId(), FinalidadeToken.REDEFINICAO, null));
     }
 

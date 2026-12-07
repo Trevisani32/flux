@@ -25,8 +25,14 @@ public class TokenAcessoService {
     }
 
     public TokenAcessoEmitido emitir(Long usuarioId) {
+        return emitir(usuarioId, null);
+    }
+
+    /** Fatia 08a: com {@code limite} (o vencimento da demonstração), o token não passa dele. */
+    public TokenAcessoEmitido emitir(Long usuarioId, Instant limite) {
         Instant agora = Instant.now(clock).truncatedTo(ChronoUnit.SECONDS);
-        Instant expiraEm = agora.plus(propriedades.jwt().validadeAcesso());
+        Instant padrao = agora.plus(propriedades.jwt().validadeAcesso());
+        Instant expiraEm = limite != null && limite.isBefore(padrao) ? limite.truncatedTo(ChronoUnit.SECONDS) : padrao;
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(usuarioId.toString())
                 .issuedAt(agora)

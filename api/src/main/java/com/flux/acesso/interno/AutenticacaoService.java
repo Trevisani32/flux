@@ -1,6 +1,7 @@
 package com.flux.acesso.interno;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -85,14 +86,14 @@ public class AutenticacaoService {
 
         Usuario usuario = usuarioRepository.findById(token.getUsuarioId())
                 .orElseThrow(SessaoInvalidaException::new);
+        if (usuario.demo() && !usuario.getDemoExpiraEm().isAfter(agora)) {
+            throw new SessaoInvalidaException();
+        }
         String novoValor = novoToken();
-        TokenRenovacao novoToken = tokenRenovacaoRepository.save(new TokenRenovacao(
-                usuario.getId(), hash(novoValor), agora.plus(propriedades.renovacao().validade()), agora));
+        Instant fim = fimDaSessao(usuario, agora);
+        TokenRenovacao novoToken = tokenRenovacaoRepository.save(new TokenRenovacao(usuario.getId(), hash(novoValor), fim, agora));
         token.rotacionar(agora, novoToken.getId());
-        TokenAcessoEmitido tokenAcesso = tokenAcessoService.emitir(usuario.getId());
-        SessaoResponse sessao = new SessaoResponse(
-                tokenAcesso.valor(), tokenAcesso.expiraEm(), usuarioService.resposta(usuario));
-        return new ResultadoAutenticacao(sessao, novoValor);
+        return resultado(usuario, novoValor, agora, fim);
     }
 
     @Transactional
@@ -105,15 +106,25 @@ public class AutenticacaoService {
                 .ifPresent(token -> token.revogar(Instant.now(clock)));
     }
 
-    private ResultadoAutenticacao criarSessao(Usuario usuario) {
+    /** Também a sessão do usuário demo, aberta pelo módulo demo (Fatia 08a). */
+    ResultadoAutenticacao criarSessao(Usuario usuario) {
         Instant agora = Instant.now(clock);
         String tokenRenovacao = novoToken();
-        tokenRenovacaoRepository.save(new TokenRenovacao(
-                usuario.getId(), hash(tokenRenovacao), agora.plus(propriedades.renovacao().validade()), agora));
-        TokenAcessoEmitido tokenAcesso = tokenAcessoService.emitir(usuario.getId());
-        SessaoResponse sessao = new SessaoResponse(
-                tokenAcesso.valor(), tokenAcesso.expiraEm(), usuarioService.resposta(usuario));
-        return new ResultadoAutenticacao(sessao, tokenRenovacao);
+        Instant fim = fimDaSessao(usuario, agora);
+        tokenRenovacaoRepository.save(new TokenRenovacao(usuario.getId(), hash(tokenRenovacao), fim, agora));
+        return resultado(usuario, tokenRenovacao, agora, fim);
+    }
+
+    /** Fatia 08a (decisão 9): a sessão da demonstração termina com ela; a do usuário comum, em 30 dias. */
+    private Instant fimDaSessao(Usuario usuario, Instant agora) {
+        Instant padrao = agora.plus(propriedades.renovacao().validade());
+        return usuario.demo() && usuario.getDemoExpiraEm().isBefore(padrao) ? usuario.getDemoExpiraEm() : padrao;
+    }
+
+    private ResultadoAutenticacao resultado(Usuario usuario, String tokenRenovacao, Instant agora, Instant fim) {
+        TokenAcessoEmitido tokenAcesso = tokenAcessoService.emitir(usuario.getId(), usuario.getDemoExpiraEm());
+        SessaoResponse sessao = new SessaoResponse(tokenAcesso.valor(), tokenAcesso.expiraEm(), usuarioService.resposta(usuario));
+        return new ResultadoAutenticacao(sessao, tokenRenovacao, Duration.between(agora, fim));
     }
 
     private String novoToken() {

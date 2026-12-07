@@ -34,7 +34,7 @@ public class AuthController {
         ResultadoAutenticacao resultado = autenticacaoService.entrar(request.email(), request.senha(),
                 http.getRemoteAddr());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookieRenovacao.criar(resultado.tokenRenovacao()).toString())
+                .header(HttpHeaders.SET_COOKIE, cookieRenovacao.criar(resultado.tokenRenovacao(), resultado.validadeDoCookie()).toString())
                 .body(resultado.sessao());
     }
 
@@ -43,7 +43,7 @@ public class AuthController {
             @CookieValue(name = COOKIE_RENOVACAO, required = false) String tokenRenovacao) {
         ResultadoAutenticacao resultado = autenticacaoService.renovar(tokenRenovacao);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookieRenovacao.criar(resultado.tokenRenovacao()).toString())
+                .header(HttpHeaders.SET_COOKIE, cookieRenovacao.criar(resultado.tokenRenovacao(), resultado.validadeDoCookie()).toString())
                 .body(resultado.sessao());
     }
 

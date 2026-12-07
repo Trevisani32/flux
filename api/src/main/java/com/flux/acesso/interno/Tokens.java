@@ -23,6 +23,13 @@ public final class Tokens {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /** Fatia 08a: 16 caracteres hexadecimais aleatórios (o e-mail da demonstração). */
+    public static String hexAleatorio() {
+        byte[] bytes = new byte[8];
+        ALEATORIO.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
     /** SHA-256 em hexadecimal minúsculo (64 caracteres). */
     public static String hash(String valor) {
         try {
