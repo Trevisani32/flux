@@ -42,7 +42,7 @@ test('rota protegida preserva o retorno após entrar', async ({ page }) => {
   await expect(page).toHaveURL(/\/entrar\?retorno=/);
   await page.getByLabel('E-mail', { exact: true }).fill(email);
   await page.getByLabel('Senha', { exact: true }).fill(senha);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Trocar senha' })).toBeVisible();
 });
 
